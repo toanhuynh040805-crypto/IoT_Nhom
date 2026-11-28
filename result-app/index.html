@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0f4c81" />
+  <title>IoT People Counter — Kết quả hệ thống</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">ĐỀ TÀI 52 · NHÓM 17</p>
+        <h1>Kết quả hệ thống đếm khách</h1>
+        <p class="subtitle">
+          Ứng dụng chỉ hiển thị kết quả thật nhận từ Wokwi/ESP32 qua MQTT và Node-RED.
+        </p>
+      </div>
+      <div class="live-panel">
+        <span id="connectionBadge" class="badge badge-waiting">Đang kết nối</span>
+        <span id="lastUpdated" class="updated">Chưa có dữ liệu</span>
+      </div>
+    </header>
+
+    <section class="source-strip" aria-label="Luồng dữ liệu">
+      <span>Wokwi</span><b>→</b>
+      <span>ESP32</span><b>→</b>
+      <span>MQTT</span><b>→</b>
+      <span>Mosquitto</span><b>→</b>
+      <span>Node-RED</span><b>→</b>
+      <strong>Result App</strong>
+    </section>
+
+    <section class="metrics-grid" aria-label="Kết quả tổng quan">
+      <article class="metric-card">
+        <span class="metric-label">Tổng lượt vào</span>
+        <strong id="inValue" class="metric-value">0</strong>
+        <span class="metric-note">IN</span>
+      </article>
+      <article class="metric-card">
+        <span class="metric-label">Tổng lượt ra</span>
+        <strong id="outValue" class="metric-value">0</strong>
+        <span class="metric-note">OUT</span>
+      </article>
+      <article class="metric-card metric-primary">
+        <span class="metric-label">Đang có mặt</span>
+        <strong id="currentValue" class="metric-value">0</strong>
+        <span class="metric-note">CURRENT</span>
+      </article>
+      <article class="metric-card">
+        <span class="metric-label">Giới hạn</span>
+        <strong id="maxValue" class="metric-value">3</strong>
+        <span class="metric-note">MAX</span>
+      </article>
+    </section>
+
+    <section class="content-grid">
+      <article class="panel result-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="panel-kicker">KẾT QUẢ HIỆN TẠI</p>
+            <h2 id="resultHeadline">Chờ dữ liệu từ hệ thống</h2>
+          </div>
+          <span id="statusBadge" class="status-pill status-waiting">CHỜ DỮ LIỆU</span>
+        </div>
+        <p id="resultDetail" class="result-detail">
+          Hãy chạy Mosquitto, Node-RED và Wokwi để app nhận kết quả thật.
+        </p>
+
+        <div class="capacity-block">
+          <div class="capacity-meta">
+            <span>Mức sử dụng sức chứa</span>
+            <strong id="capacityPercent">0%</strong>
+          </div>
+          <div class="capacity-track">
+            <div id="capacityBar" class="capacity-bar" style="width:0%"></div>
+          </div>
+          <div class="capacity-footer">
+            <span id="remainingValue">Còn 3 chỗ</span>
+            <span id="rawStatus">WAITING</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel event-panel">
+        <p class="panel-kicker">SỰ KIỆN GẦN NHẤT</p>
+        <div id="eventIcon" class="event-icon">•</div>
+        <h2 id="eventName">Chưa có sự kiện</h2>
+        <p id="eventTime" class="muted">—</p>
+        <div class="event-snapshot">
+          <span>IN <b id="eventIn">0</b></span>
+          <span>OUT <b id="eventOut">0</b></span>
+          <span>CURRENT <b id="eventCurrent">0</b></span>
+        </div>
+      </article>
+    </section>
+
+    <section class="panel chart-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="panel-kicker">DIỄN BIẾN KẾT QUẢ</p>
+          <h2>Số người hiện tại theo thời gian</h2>
+        </div>
+        <span class="muted">Dữ liệu do ESP32 publish</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="historyChart" aria-label="Biểu đồ số người hiện tại"></canvas>
+        <div id="chartEmpty" class="chart-empty">Chưa đủ dữ liệu để vẽ biểu đồ</div>
+      </div>
+    </section>
+
+    <section class="panel history-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="panel-kicker">LỊCH SỬ GẦN NHẤT</p>
+          <h2>Kết quả các sự kiện đã nhận</h2>
+        </div>
+        <span class="read-only-label">READ ONLY</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>Sự kiện</th>
+              <th>IN</th>
+              <th>OUT</th>
+              <th>CURRENT</th>
+            </tr>
+          </thead>
+          <tbody id="eventTable">
+            <tr><td colspan="5" class="empty-row">Chưa có sự kiện</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <p>
+        App tầng kết quả · Không tạo dữ liệu demo · Không điều khiển ESP32 ·
+        Chỉ hiển thị dữ liệu được tạo bởi mô phỏng Wokwi và xử lý qua MQTT.
+      </p>
+      <code id="apiLabel">API: http://127.0.0.1:1880/api/people/result</code>
+    </footer>
+  </main>
+  <script src="./app.js" defer></script>
+</body>
+</html>
