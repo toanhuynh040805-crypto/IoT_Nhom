@@ -4,7 +4,7 @@
     "type": "tab",
     "label": "Nhom17 People Counter",
     "disabled": false,
-    "info": "De tai 52 - MQTT middleware + Dashboard 2.0"
+    "info": "De tai 52 - MQTT middleware + Dashboard 2.0 + Result API"
   },
   {
     "id": "broker1",
@@ -47,7 +47,11 @@
     "inputs": 0,
     "x": 120,
     "y": 100,
-    "wires": [["jsonStatus"]]
+    "wires": [
+      [
+        "jsonStatus"
+      ]
+    ]
   },
   {
     "id": "jsonStatus",
@@ -59,14 +63,20 @@
     "pretty": false,
     "x": 310,
     "y": 100,
-    "wires": [["splitStatus", "debugStatus"]]
+    "wires": [
+      [
+        "splitStatus",
+        "debugStatus",
+        "cacheResultStatus"
+      ]
+    ]
   },
   {
     "id": "splitStatus",
     "type": "function",
     "z": "tab1",
     "name": "Split Dashboard Data",
-    "func": "const p = msg.payload || {};\nconst current = Number(p.current || 0);\nconst max = Number(p.max || 0);\nconst status = String(p.status || (max > 0 && current >= max ? 'FULL' : 'AVAILABLE'));\n\nconst mIn = { payload: Number(p.in || 0) };\nconst mOut = { payload: Number(p.out || 0) };\nconst mCurrent = { payload: current };\nconst mMax = { payload: max };\nconst mStatus = { payload: status === 'FULL' ? '🔴 ĐÃ ĐẦY' : '🟢 CÒN CHỖ' };\nmStatus.ui_update = { color: status === 'FULL' ? '#d32f2f' : '#2e7d32' };\nconst mChart = { payload: current, topic: 'CURRENT' };\n\nreturn [mIn, mOut, mCurrent, mMax, mStatus, mChart];",
+    "func": "const p = msg.payload || {};\nconst current = Number(p.current || 0);\nconst max = Number(p.max || 0);\nconst raw = String(p.status || '').toUpperCase();\n\nlet state = 'AVAILABLE';\nif (raw === 'OVER_LIMIT' || (max > 0 && current > max)) state = 'OVER_LIMIT';\nelse if (raw === 'MAX' || (max > 0 && current === max)) state = 'MAX';\n\nconst mIn = { payload: Number(p.in || 0) };\nconst mOut = { payload: Number(p.out || 0) };\nconst mCurrent = { payload: current };\nconst mMax = { payload: max };\n\nlet statusText = '🟢 CÒN CHỖ';\nlet statusColor = '#2e7d32';\nif (state === 'MAX') {\n  statusText = '🟠 ĐẠT GIỚI HẠN';\n  statusColor = '#ef6c00';\n} else if (state === 'OVER_LIMIT') {\n  statusText = '🔴 VƯỢT GIỚI HẠN';\n  statusColor = '#d32f2f';\n}\n\nconst mStatus = { payload: statusText };\nmStatus.ui_update = { color: statusColor };\nconst mChart = { payload: current, topic: 'CURRENT' };\n\nreturn [mIn, mOut, mCurrent, mMax, mStatus, mChart];",
     "outputs": 6,
     "timeout": 0,
     "noerr": 0,
@@ -75,7 +85,27 @@
     "libs": [],
     "x": 520,
     "y": 100,
-    "wires": [["uiIn"], ["uiOut"], ["uiCurrent"], ["uiMax", "uiMaxSlider"], ["uiStatus"], ["uiChart"]]
+    "wires": [
+      [
+        "uiIn"
+      ],
+      [
+        "uiOut"
+      ],
+      [
+        "uiCurrent"
+      ],
+      [
+        "uiMax",
+        "uiMaxSlider"
+      ],
+      [
+        "uiStatus"
+      ],
+      [
+        "uiChart"
+      ]
+    ]
   },
   {
     "id": "debugStatus",
@@ -109,7 +139,11 @@
     "inputs": 0,
     "x": 120,
     "y": 240,
-    "wires": [["jsonEvent"]]
+    "wires": [
+      [
+        "jsonEvent"
+      ]
+    ]
   },
   {
     "id": "jsonEvent",
@@ -121,7 +155,13 @@
     "pretty": false,
     "x": 310,
     "y": 240,
-    "wires": [["formatEvent", "debugEvent"]]
+    "wires": [
+      [
+        "formatEvent",
+        "debugEvent",
+        "cacheResultEvent"
+      ]
+    ]
   },
   {
     "id": "formatEvent",
@@ -137,7 +177,11 @@
     "libs": [],
     "x": 530,
     "y": 240,
-    "wires": [["uiEvent"]]
+    "wires": [
+      [
+        "uiEvent"
+      ]
+    ]
   },
   {
     "id": "debugEvent",
@@ -170,7 +214,11 @@
     "libs": [],
     "x": 590,
     "y": 470,
-    "wires": [["mqttOut"]]
+    "wires": [
+      [
+        "mqttOut"
+      ]
+    ]
   },
   {
     "id": "mqttOut",
@@ -340,7 +388,17 @@
     "removeOlder": 1,
     "removeOlderUnit": "3600",
     "removeOlderPoints": "",
-    "colors": ["#1f77b4", "#aec7e8", "#ff7f0e", "#2ca02c", "#98df8a", "#d62728", "#ff9896", "#9467bd", "#c5b0d5"],
+    "colors": [
+      "#1f77b4",
+      "#aec7e8",
+      "#ff7f0e",
+      "#2ca02c",
+      "#98df8a",
+      "#d62728",
+      "#ff9896",
+      "#9467bd",
+      "#c5b0d5"
+    ],
     "width": "6",
     "height": 5,
     "className": "",
@@ -371,7 +429,11 @@
     "topicType": "str",
     "x": 350,
     "y": 430,
-    "wires": [["mqttOut"]]
+    "wires": [
+      [
+        "mqttOut"
+      ]
+    ]
   },
   {
     "id": "uiMaxSlider",
@@ -396,7 +458,11 @@
     "className": "",
     "x": 350,
     "y": 470,
-    "wires": [["prepareMax"]]
+    "wires": [
+      [
+        "prepareMax"
+      ]
+    ]
   },
   {
     "id": "uiBase",
@@ -404,7 +470,10 @@
     "name": "Nhom17 Dashboard",
     "path": "/dashboard",
     "includeClientData": true,
-    "acceptsClientConfig": ["ui-notification", "ui-control"],
+    "acceptsClientConfig": [
+      "ui-notification",
+      "ui-control"
+    ],
     "showPathInSidebar": false
   },
   {
@@ -477,5 +546,89 @@
     "className": "",
     "visible": "true",
     "disabled": "false"
+  },
+  {
+    "id": "cacheResultStatus",
+    "type": "function",
+    "z": "tab1",
+    "name": "Cache Result Status",
+    "func": "const p = msg.payload || {};\nconst now = new Date().toISOString();\nconst current = Number(p.current || 0);\nconst max = Number(p.max || 0);\nconst raw = String(p.status || '').toUpperCase();\n\nlet status = 'AVAILABLE';\nif (raw === 'OVER_LIMIT' || (max > 0 && current > max)) status = 'OVER_LIMIT';\nelse if (raw === 'MAX' || (max > 0 && current === max)) status = 'MAX';\n\nconst snapshot = {\n  in: Number(p.in || 0),\n  out: Number(p.out || 0),\n  current,\n  max,\n  status,\n  updatedAt: now\n};\n\nglobal.set('result_status', snapshot);\n\nlet history = global.get('result_history') || [];\nhistory.push({ time: now, current, max, status });\nif (history.length > 180) history = history.slice(-180);\nglobal.set('result_history', history);\n\nreturn null;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 520,
+    "y": 200,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "cacheResultEvent",
+    "type": "function",
+    "z": "tab1",
+    "name": "Cache Result Event",
+    "func": "const p = msg.payload || {};\nconst now = new Date().toISOString();\nconst event = {\n  event: String(p.event || '-'),\n  in: Number(p.in || 0),\n  out: Number(p.out || 0),\n  current: Number(p.current || 0),\n  time: now\n};\n\nglobal.set('result_event', event);\n\nlet events = global.get('result_events') || [];\nevents.push(event);\nif (events.length > 30) events = events.slice(-30);\nglobal.set('result_events', events);\n\nreturn null;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 520,
+    "y": 340,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "resultApiIn",
+    "type": "http in",
+    "z": "tab1",
+    "name": "Result App API",
+    "url": "/api/people/result",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 130,
+    "y": 600,
+    "wires": [
+      [
+        "buildResultApi"
+      ]
+    ]
+  },
+  {
+    "id": "buildResultApi",
+    "type": "function",
+    "z": "tab1",
+    "name": "Build Result API",
+    "func": "const s = global.get('result_status') || {\n  in: 0, out: 0, current: 0, max: 3, status: 'WAITING', updatedAt: null\n};\nconst latestEvent = global.get('result_event') || null;\nconst history = global.get('result_history') || [];\nconst events = global.get('result_events') || [];\n\nlet ageMs = null;\nlet online = false;\nif (s.updatedAt) {\n  ageMs = Date.now() - Date.parse(s.updatedAt);\n  online = Number.isFinite(ageMs) && ageMs < 15000;\n}\n\nconst current = Number(s.current || 0);\nconst max = Number(s.max || 0);\nlet displayStatus = 'CHỜ DỮ LIỆU';\nlet statusLevel = 'waiting';\nif (s.status === 'OVER_LIMIT' || (max > 0 && current > max)) {\n  displayStatus = 'VƯỢT GIỚI HẠN';\n  statusLevel = 'danger';\n} else if (s.status === 'MAX' || (max > 0 && current === max)) {\n  displayStatus = 'ĐẠT GIỚI HẠN';\n  statusLevel = 'warning';\n} else if (s.status === 'AVAILABLE') {\n  displayStatus = 'CÒN CHỖ';\n  statusLevel = 'ok';\n}\n\nmsg.statusCode = 200;\nmsg.headers = {\n  'Content-Type': 'application/json; charset=utf-8',\n  'Access-Control-Allow-Origin': '*',\n  'Cache-Control': 'no-store'\n};\nmsg.payload = {\n  project: 'Đề tài 52 - Nhóm 17',\n  source: 'Wokwi → ESP32 → MQTT → Mosquitto → Node-RED → Result App',\n  online,\n  ageMs,\n  in: Number(s.in || 0),\n  out: Number(s.out || 0),\n  current,\n  max,\n  remaining: Math.max(max - current, 0),\n  status: s.status || 'WAITING',\n  displayStatus,\n  statusLevel,\n  updatedAt: s.updatedAt || null,\n  latestEvent,\n  history,\n  events\n};\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 360,
+    "y": 600,
+    "wires": [
+      [
+        "resultApiOut"
+      ]
+    ]
+  },
+  {
+    "id": "resultApiOut",
+    "type": "http response",
+    "z": "tab1",
+    "name": "Result API Response",
+    "statusCode": "",
+    "headers": {},
+    "x": 610,
+    "y": 600,
+    "wires": []
   }
 ]
