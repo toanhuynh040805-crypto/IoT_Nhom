@@ -1,17 +1,21 @@
-# Kiến trúc 4 tầng — Đề tài 52
+# Kiến trúc 5 tầng mở rộng — Đề tài 52
 
-## Tầng 1 — Sensing / Physical
+Hệ thống được mở rộng thêm một tầng **Result Application** để thể hiện kết quả cuối của quá trình demo Wokwi.
+
+Điểm quan trọng: app cuối **không tạo dữ liệu demo** và **không tham gia thuật toán đếm**.
+
+## Tầng 1 — Sensing / Device
 
 Thiết bị:
 
 - 2 × HC-SR04
 - ESP32
-- OLED SSD1306
+- LCD 16×2 I2C
 - LED xanh
 - LED đỏ
 - Buzzer
 
-Logic cảm biến:
+Logic:
 
 ```text
 A → B = IN
@@ -19,26 +23,11 @@ B → A = OUT
 CURRENT = IN - OUT
 ```
 
-Cảnh báo tại thiết bị:
+ESP32 là nơi xác định kết quả đếm.
 
-```text
-CURRENT < MAX
-→ LED xanh
-→ buzzer tắt
-→ OLED còn chỗ
+## Tầng 2 — Network / MQTT Client
 
-CURRENT >= MAX
-→ LED đỏ
-→ buzzer kêu
-→ OLED báo DA DAY
-```
-
-## Tầng 2 — Network
-
-Công nghệ:
-
-- Wi-Fi
-- MQTT
+ESP32 kết nối Wi-Fi và giao tiếp MQTT.
 
 ESP32 publish:
 
@@ -54,76 +43,120 @@ nhom17/people/cmd/reset
 nhom17/people/cmd/max
 ```
 
-## Tầng 3 — Middleware
+## Tầng 3 — MQTT Broker
 
-Thành phần:
-
-- Mosquitto MQTT Broker
-- Node-RED
+Mosquitto là broker trung gian.
 
 Nhiệm vụ:
 
-- nhận MQTT
-- parse JSON
-- xử lý trạng thái
-- kiểm tra sức chứa
-- tạo cảnh báo
-- chuyển dữ liệu cho tầng Application
-- gửi lệnh downlink về ESP32
+- nhận bản tin từ Publisher;
+- đọc Topic;
+- tìm Subscriber của Topic;
+- chuyển Payload đến đúng MQTT Client.
 
-## Tầng 4 — Application / Platform
+Mosquitto **không đếm người** và **không tính CURRENT**.
 
-Node-RED Dashboard hiển thị:
+## Tầng 4 — Middleware / Node-RED
 
-- IN
-- OUT
-- CURRENT
-- MAX
-- AVAILABLE / FULL
-- cảnh báo Over Capacity
-- biểu đồ CURRENT theo thời gian
-- lịch sử sự kiện
+Node-RED:
 
-Điều khiển từ Dashboard:
+- subscribe dữ liệu từ ESP32;
+- parse JSON;
+- chuẩn hóa trạng thái;
+- lưu snapshot kết quả gần nhất;
+- lưu lịch sử CURRENT và event;
+- cung cấp Result API cho app tầng cuối;
+- vẫn giữ Dashboard 2.0 để kiểm tra/điều khiển kỹ thuật.
 
-- Reset Counter
-- Set Max
+Result API:
 
-## Luồng end-to-end
+```text
+GET http://127.0.0.1:1880/api/people/result
+```
+
+Ví dụ:
+
+```json
+{
+  "in": 5,
+  "out": 2,
+  "current": 3,
+  "max": 3,
+  "remaining": 0,
+  "status": "MAX",
+  "displayStatus": "ĐẠT GIỚI HẠN",
+  "online": true
+}
+```
+
+## Tầng 5 — Result Application
+
+Thư mục:
+
+```text
+result-app/
+```
+
+App chỉ đọc Result API và hiển thị:
+
+- IN;
+- OUT;
+- CURRENT;
+- MAX;
+- số chỗ còn lại;
+- trạng thái sức chứa;
+- sự kiện gần nhất;
+- lịch sử sự kiện;
+- biểu đồ CURRENT theo thời gian;
+- thời điểm cập nhật;
+- trạng thái dữ liệu online/offline.
+
+App **không có**:
+
+- nút Sensor A/B;
+- nút giả lập IN/OUT;
+- chức năng tự sửa CURRENT;
+- RESET;
+- SET MAX.
+
+Do đó app là tầng **thể hiện kết quả của đồ án**, không phải app demo quá trình.
+
+## Luồng dữ liệu chính
 
 ```text
 HC-SR04 A/B
     ↓
-ESP32 State Machine
+Wokwi mô phỏng tín hiệu cảm biến
     ↓
+ESP32 State Machine
+    ↓ kết quả IN / OUT / CURRENT
 Wi-Fi + MQTT
     ↓
 Mosquitto Broker
     ↓
 Node-RED Middleware
+    ↓ HTTP Result API
+Result App
     ↓
-Dashboard
+Người dùng xem kết quả cuối
 ```
 
-Chiều điều khiển ngược:
+## Chiều điều khiển kỹ thuật
+
+Chiều này vẫn tồn tại ở Node-RED Dashboard, nhưng **không xuất hiện trong Result App**:
 
 ```text
-Dashboard
-    ↓
-Node-RED
+Node-RED Dashboard
     ↓ MQTT
+Mosquitto
+    ↓
 ESP32
     ↓
 RESET / SET MAX
 ```
 
-## Kịch bản nghiệm thu
+## Ý nghĩa khi báo cáo
 
-1. A→B: tăng IN.
-2. B→A: tăng OUT.
-3. CURRENT không âm.
-4. Chỉ A hoặc chỉ B: timeout, không đếm.
-5. CURRENT đạt MAX: LED đỏ + buzzer + OLED cảnh báo.
-6. Node-RED nhận được MQTT status/event.
-7. Dashboard hiển thị occupancy.
-8. Node-RED gửi RESET / SET MAX xuống ESP32.
+Có thể giải thích ngắn:
+
+> Wokwi chỉ mô phỏng cảm biến. ESP32 mới là nơi xử lý State Machine và tạo ra IN, OUT, CURRENT. MQTT đưa kết quả đó qua Mosquitto đến Node-RED. Node-RED làm middleware và cung cấp API. Tầng app cuối chỉ thể hiện kết quả cho người dùng, nên app không can thiệp vào logic đếm.
