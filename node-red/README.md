@@ -1,4 +1,4 @@
-# Node-RED Middleware & Dashboard 2.0
+# Node-RED Middleware, Dashboard 2.0 & Result API
 
 ## 1. Cài Node-RED Dashboard 2.0
 
@@ -42,7 +42,19 @@ Sau khi Deploy, mở Dashboard:
 http://127.0.0.1:1880/dashboard/people-counter
 ```
 
-## 3. Dashboard hiện có
+## 3. Result API cho tầng app cuối
+
+Flow mới lưu trạng thái/event thật nhận từ MQTT và cung cấp API read-only:
+
+```text
+GET http://127.0.0.1:1880/api/people/result
+```
+
+API trả về IN, OUT, CURRENT, MAX, trạng thái, sự kiện gần nhất và lịch sử để `result-app/` hiển thị.
+
+Đây là dữ liệu **thật do ESP32 publish**, không phải dữ liệu giả lập từ app.
+
+## 4. Dashboard kỹ thuật hiện có
 
 Dashboard hiển thị:
 
@@ -56,7 +68,7 @@ Dashboard hiển thị:
 - Nút RESET bộ đếm
 - Thanh chỉnh MAX từ 1 đến 20
 
-## 4. Topic nhận dữ liệu
+## 5. Topic nhận dữ liệu
 
 ### Trạng thái hiện tại
 
@@ -93,7 +105,7 @@ Payload mẫu:
 }
 ```
 
-## 5. Lệnh gửi ngược về ESP32
+## 6. Lệnh gửi ngược về ESP32
 
 ### RESET
 
@@ -109,7 +121,7 @@ Topic: nhom17/people/cmd/max
 Payload: 5
 ```
 
-## 6. Kiểm tra MQTT thủ công
+## 7. Kiểm tra MQTT thủ công
 
 Mở một PowerShell khác:
 
@@ -119,7 +131,7 @@ Mở một PowerShell khác:
 
 Nếu ESP32/Wokwi kết nối đúng, bạn sẽ thấy các topic `status` và `event` xuất hiện tại đây.
 
-## 7. Luồng end-to-end cần demo
+## 8. Luồng end-to-end cần demo
 
 ```text
 HC-SR04 A/B
@@ -143,3 +155,18 @@ Demo tối thiểu:
 4. CURRENT đạt MAX → trạng thái ĐÃ ĐẦY, LED đỏ và buzzer.
 5. Bấm RESET trên Dashboard → ESP32 về 0.
 6. Thay đổi MAX trên Dashboard → ESP32 cập nhật MAX qua MQTT.
+
+
+## 9. Phân biệt Dashboard kỹ thuật và Result App
+
+**Node-RED Dashboard** dùng để quan sát kỹ thuật và có thể RESET/SET MAX.
+
+**Result App** ở `result-app/` là tầng trình bày cuối:
+
+- chỉ đọc kết quả;
+- không có nút giả lập;
+- không tạo IN/OUT;
+- không reset;
+- không đổi MAX.
+
+Vì vậy khi báo cáo có thể mở Result App để thể hiện sản phẩm cuối, còn Node-RED Editor/Dashboard dùng để giải thích middleware và MQTT.
