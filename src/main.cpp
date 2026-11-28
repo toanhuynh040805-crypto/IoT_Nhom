@@ -51,6 +51,8 @@ WiFiClient wifiClient;
 PubSubClient mqtt(wifiClient);
 unsigned long lastMqttReconnectAttempt = 0;
 unsigned long lastSensorLog = 0;
+unsigned long lastStatusPublish = 0;
+const unsigned long STATUS_PUBLISH_INTERVAL_MS = 5000;
 
 float readDistance(int trigPin, int echoPin) {
   digitalWrite(trigPin, LOW);
@@ -353,6 +355,13 @@ void loop() {
   // 3) MQTT xu ly sau cung, khong lam anh huong viec dem
   if (mqtt.connected()) {
     mqtt.loop();
+
+    // Heartbeat: gui lai ket qua hien tai moi 5 giay.
+    // Chi publish ket qua, KHONG thay doi IN/OUT/CURRENT.
+    if (millis() - lastStatusPublish >= STATUS_PUBLISH_INTERVAL_MS) {
+      lastStatusPublish = millis();
+      publishStatus();
+    }
   } else if (WiFi.status() == WL_CONNECTED) {
     unsigned long now = millis();
     if (now - lastMqttReconnectAttempt > 10000) {
