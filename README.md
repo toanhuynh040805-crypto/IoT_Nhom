@@ -1,6 +1,6 @@
 # IoT People Counter — Đề tài 52, Nhóm 17
 
-Hệ thống đếm khách vào/ra và giới hạn số người, triển khai theo mô hình 4 tầng IoT và bám đúng yêu cầu A→B/B→A của đề tài.
+Hệ thống đếm khách vào/ra và giới hạn số người, triển khai theo kiến trúc IoT mở rộng 5 tầng. Tầng cuối là **Result App** chỉ hiển thị kết quả thật do Wokwi/ESP32 tạo ra, không dùng app để giả lập quá trình.
 
 ## Kiến trúc
 
@@ -15,9 +15,11 @@ ESP32 State Machine
         ↓ Wi-Fi + MQTT
 Mosquitto Broker
         ↓
-Node-RED Middleware
+Node-RED Middleware / Result API
         ↓
-Node-RED Dashboard 2.0
+Result App (read-only)
+
+Node-RED Dashboard 2.0 vẫn giữ lại để kiểm tra kỹ thuật và gửi RESET/SET MAX.
 ```
 
 ## Logic bắt buộc
@@ -43,6 +45,12 @@ iot-people-counter/
 │   └── libraries.txt
 ├── node-red/
 │   ├── flow.json
+│   └── README.md
+├── result-app/
+│   ├── index.html
+│   ├── styles.css
+│   ├── app.js
+│   ├── start.bat
 │   └── README.md
 ├── docs/
 │   └── architecture.md
@@ -179,6 +187,54 @@ http://127.0.0.1:1880/dashboard/people-counter
 
 Dashboard có IN, OUT, CURRENT, MAX, trạng thái, sự kiện gần nhất, biểu đồ CURRENT, RESET và chỉnh MAX.
 
+## Result App — tầng thể hiện kết quả cuối
+
+Result App không có nút mô phỏng Sensor A/B, không tạo IN/OUT và không thay đổi CURRENT.
+
+Luồng dữ liệu:
+
+```text
+Wokwi → ESP32 → MQTT → Mosquitto → Node-RED → Result App
+```
+
+Node-RED cung cấp API:
+
+```text
+http://127.0.0.1:1880/api/people/result
+```
+
+App hiển thị:
+
+- IN / OUT / CURRENT / MAX
+- trạng thái còn chỗ / đạt giới hạn / vượt giới hạn
+- số chỗ còn lại
+- sự kiện gần nhất
+- lịch sử sự kiện
+- biểu đồ CURRENT
+- thời điểm cập nhật và trạng thái dữ liệu
+
+ESP32 publish heartbeat trạng thái mỗi 5 giây để app biết dữ liệu vẫn đang live. Heartbeat chỉ gửi lại kết quả hiện tại, không làm thay đổi bộ đếm.
+
+Chạy nhanh app trên Windows:
+
+```text
+result-app\start.bat
+```
+
+hoặc:
+
+```powershell
+py -m http.server 5500 -d result-app
+```
+
+Mở:
+
+```text
+http://127.0.0.1:5500
+```
+
+Chi tiết xem `result-app/README.md`.
+
 ## Kịch bản demo nghiệm thu
 
 1. Ban đầu `IN=0`, `OUT=0`, `CURRENT=0`.
@@ -189,8 +245,9 @@ Dashboard có IN, OUT, CURRENT, MAX, trạng thái, sự kiện gần nhất, bi
 6. Lặp A→B đến khi `CURRENT = MAX`.
 7. LED đỏ + buzzer + LCD báo `FULL`.
 8. Cho một người đi ra B→A → `CURRENT` giảm → LED xanh trở lại.
-9. Dashboard nhận và hiển thị dữ liệu MQTT.
-10. Dashboard gửi `RESET` hoặc thay đổi `MAX` về ESP32.
+9. Node-RED nhận và hiển thị dữ liệu MQTT.
+10. Result App tự cập nhật kết quả do ESP32/Wokwi tạo ra.
+11. Có thể dùng Node-RED Dashboard gửi `RESET` hoặc thay đổi `MAX` về ESP32 để kiểm tra chiều downlink.
 
 ## Bonus
 
