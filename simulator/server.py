@@ -131,7 +131,7 @@ def frame(a=None,b=None,real=False):
     try:
         import serial
         if serial_link is None or not serial_link.is_open:
-            serial_link = serial.serial_for_url(SERIAL_URL,baudrate=115200,timeout=0.25,write_timeout=3)
+            serial_link = serial.serial_for_url(SERIAL_URL,baudrate=115200,timeout=0.25)
         ident = uuid.uuid4().hex
         line = f"REAL {ident}\n" if real else f"SIM {ident} {a} {b}\n"
         serial_link.write(line.encode("ascii"))
