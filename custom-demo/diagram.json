@@ -11,7 +11,7 @@
     { "type": "wokwi-led", "id": "ledRed", "top": 80, "left": 790, "attrs": { "color": "red" } },
     { "type": "wokwi-resistor", "id": "rGreen", "top": 10, "left": 690, "attrs": { "value": "220" } },
     { "type": "wokwi-resistor", "id": "rRed", "top": 110, "left": 690, "attrs": { "value": "220" } },
-    { "type": "wokwi-buzzer", "id": "buzzer", "top": 220, "left": 790, "attrs": { "volume": "0.1" } }
+    { "type": "wokwi-buzzer", "id": "buzzer", "top": 220, "left": 790, "attrs": { "volume": "1.0" } }
   ],
   "connections": [
     [ "sensorA:VCC", "esp:5V", "red", [] ],

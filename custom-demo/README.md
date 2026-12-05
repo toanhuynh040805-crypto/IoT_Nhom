@@ -1,6 +1,6 @@
 # People Gate V3 — Nhóm 17, đề tài 52
 
-Giữ nguyên 9 linh kiện và 20 dây (diagram.json trùng byte bản gốc). Không Custom Chip, UART2, WASM hay GPIO mới. Bản gốc và PeopleFlow không đổi. Chỉ chạy một ESP32.
+Giữ nguyên 9 linh kiện và 20 dây (diagram.json chỉ khác thuộc tính âm lượng Buzzer từ 0.1 lên 1.0). Không Custom Chip, UART2, WASM hay GPIO mới. Bản gốc và PeopleFlow không đổi. Chỉ chạy một ESP32.
 
 ## Khởi động Windows
 Cần VS Code + PlatformIO + Wokwi, Node.js LTS, Mosquitto. Dừng Wokwi cũ.
@@ -29,6 +29,9 @@ RESET/MAX3; chỉnh hai HC-SR04 theo thứ tự A→B, sau đó B→A; kiểm tr
 
 ## Docker tùy chọn
 Không chạy cùng start.ps1. Dừng broker local nếu trùng 1883, dừng Node-RED riêng nếu trùng 11880. docker compose up -d --build. Dashboard cùng URL. Không thay thế Wokwi. MQTT anonymous chỉ cho lab local.
+
+## Âm thanh cảnh báo
+Buzzer mô phỏng ở âm lượng 1.0, giữ nguyên GPIO27 và logic CURRENT > MAX. Nếu LED đỏ và LCD OVER nhưng không nghe tiếng, kiểm tra âm lượng VS Code/Windows và trạng thái âm thanh Wokwi. Dừng và chạy lại Wokwi sau khi cập nhật diagram.json; không cần build lại firmware chỉ vì thay âm lượng.
 
 ## Kiểm thử
 node custom-demo/tests/flow_test.js từ repo; GCC chạy custom-demo/tests/model_test.c; GitHub Actions kiểm tra flow, mô hình, build PlatformIO. Xem acceptance.md. Chưa nghiệm thu V3 trên Wokwi thực tế. Các file C Custom Chip cũ trong chips chỉ tham khảo, không được nạp.
