@@ -112,6 +112,8 @@ void updateOutputs() {
   showIdleScreen();
 }
 
+bool activeRun();
+
 void publishStatus() {
   if (!mqtt.connected()) return;
 
@@ -124,7 +126,7 @@ void publishStatus() {
                    ",\"out\":" + String(totalOut) +
                    ",\"current\":" + String(currentPeople) +
                    ",\"max\":" + String(maxPeople) +
-                   ",\"status\":\"" + status + "\"}";
+                   ",\"status\":\"" + status + "\",\"source\":\""+String(activeRun()?"AUTO_TEST":"HC_SR04")+"\"}";
 
   mqtt.publish(TOPIC_STATUS, payload.c_str(), true);
 }
@@ -135,7 +137,7 @@ void publishEvent(const char* eventName) {
   String payload = "{\"event\":\"" + String(eventName) +
                    "\",\"in\":" + String(totalIn) +
                    ",\"out\":" + String(totalOut) +
-                   ",\"current\":" + String(currentPeople) + "}";
+                   ",\"current\":" + String(currentPeople) + ",\"source\":\""+String(activeRun()?"AUTO_TEST":"HC_SR04")+"\"}";
 
   mqtt.publish(TOPIC_EVENT, payload.c_str());
 }
@@ -144,6 +146,9 @@ void publishEvent(const char* eventName) {
  // V2 lab: software test samples only; original circuit and hardware inputs unchanged.
  const char* TOPIC_RUN_CMD="nhom17/people/lab/cmd";
  const char* TOPIC_RUN_STATUS="nhom17/people/lab/run";
+ const char* TOPIC_TELEMETRY="nhom17/people/lab/telemetry";
+ const char* TOPIC_ACK="nhom17/people/lab/ack";
+ unsigned long lastTelemetry=0;
  String runId="", scenario="", runState="IDLE";
  sample_t demoSample = {};
  String bootId="";
@@ -182,13 +187,29 @@ void publishEvent(const char* eventName) {
    endIn=totalIn;endOut=totalOut;endCurrent=currentPeople;endMax=maxPeople;
    runState=finalState;state=IDLE;previousA=false;previousB=false;
    manualArmed=false; // Require both original sensors clear before accepting a new edge.
-   updateOutputs();publishRun();
+   updateOutputs();publishRun();publishStatus();
    Serial.println("[SOURCE] HC-SR04 - CHO HAI CAM BIEN TRONG");
  }
  bool validRunId(const String& id){
    if(id.length()<1||id.length()>32)return false;
    for(unsigned i=0;i<id.length();i++){char c=id[i];if(!((c>='0'&&c<='9')||(c>='a'&&c<='z')||(c>='A'&&c<='Z')||c=='-'))return false;}
    return true;
+ }
+ void ack(const String& id,bool ok,const char* reason){
+   if(!mqtt.connected())return;
+   String p="{\"id\":\""+id+"\",\"ok\":"+String(ok?"true":"false")+",\"reason\":\""+String(reason)+"\"}";
+   mqtt.publish(TOPIC_ACK,p.c_str(),false);
+ }
+ void publishTelemetry(float a,float b,bool automatic){
+   if(!mqtt.connected()||millis()-lastTelemetry<500)return;
+   lastTelemetry=millis();
+   const char* fsm=state==IDLE?"IDLE":state==A_FIRST?"A_FIRST":"B_FIRST";
+   String p="{\"boot_id\":\""+bootId+"\",\"source\":\""+String(automatic?"AUTO_TEST":"HC_SR04")+
+     "\",\"a\":"+String(a,1)+",\"b\":"+String(b,1)+",\"fsm\":\""+String(fsm)+
+     "\",\"ready\":"+String(!activeRun()&&manualArmed&&!previousA&&!previousB&&state==IDLE?"true":"false")+
+     ",\"in\":"+String(totalIn)+",\"out\":"+String(totalOut)+",\"current\":"+String(currentPeople)+
+     ",\"max\":"+String(maxPeople)+",\"status\":\""+String(currentPeople>maxPeople?"OVER_LIMIT":currentPeople==maxPeople?"MAX":"AVAILABLE")+"\"}";
+   mqtt.publish(TOPIC_TELEMETRY,p.c_str(),false);
  }
  void runCommand(String message){
    if(message=="STOP"){
@@ -197,7 +218,21 @@ void publishEvent(const char* eventName) {
    }
    int sep=message.indexOf('|');if(sep<1)return;
    String id=message.substring(0,sep),name=message.substring(sep+1);
-   if(!validRunId(id)||activeRun()||id==runId||state!=IDLE||previousA||previousB||!manualArmed)return;
+   if(!validRunId(id))return;
+   if(name=="STOP"){if(activeRun()){finishRun("ABORTED");ack(id,true,"STOPPED");}else ack(id,false,"NO_ACTIVE_RUN");return;}
+   if(activeRun()){ack(id,false,"BUSY");return;}
+   if(name=="RESET"){
+     totalIn=totalOut=currentPeople=0;state=IDLE;manualArmed=false;
+     updateOutputs();publishStatus();publishEvent("RESET");ack(id,true,"RESET");return;
+   }
+   if(name.startsWith("MAX:")){
+     String v=name.substring(4);bool valid=v.length()>0&&v.length()<=3;
+     for(unsigned i=0;i<v.length();i++)if(v[i]<'0'||v[i]>'9')valid=false;
+     int n=v.toInt();if(!valid||n<1||n>999){ack(id,false,"INVALID_MAX");return;}
+     maxPeople=n;updateOutputs();publishStatus();publishEvent("SET_MAX");ack(id,true,"MAX_UPDATED");return;
+   }
+   if(id==runId){ack(id,false,"DUPLICATE");return;}
+   if(state!=IDLE||previousA||previousB||!manualArmed){ack(id,false,"SENSORS_NOT_CLEAR");return;}
    int ei=0,eo=0;bool score=true;
    if(name=="IN")ei=1;
    else if(name=="OUT")eo=currentPeople>0?1:0;
@@ -205,12 +240,12 @@ void publishEvent(const char* eventName) {
    else if(name=="OVER_4")ei=4;
    else if(name=="TURN"||name=="BOTH"||name=="JAM"){}
    else if(name=="NEAR")score=false;
-   else return;
+   else {ack(id,false,"UNKNOWN_SCENARIO");return;}
    runId=id;scenario=name;beforeIn=totalIn;beforeOut=totalOut;beforeCurrent=currentPeople;beforeMax=maxPeople;
    expectedIn=ei;expectedOut=eo;scored=score;runState="RUNNING";runChanged=millis();
    demoSample=sample(scenario.c_str(),0);
    Serial.println("[SOURCE] SOFTWARE TEST - NO EXTRA HARDWARE");
-   publishRun();
+   publishRun();ack(id,true,"STARTED");
  }
  void pollRun(bool sampledAutomatic){
    if(sampledAutomatic&&activeRun()&&demoSample.done)finishRun("COMPLETED");
@@ -238,6 +273,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
     totalOut = 0;
     currentPeople = 0;
     state = IDLE;
+    manualArmed=false;
 
     updateOutputs();
     publishStatus();
@@ -452,6 +488,7 @@ void loop() {
       break;
   }
 
+  publishTelemetry(distanceA,distanceB,automatic);
   // 3) MQTT xu ly sau cung, khong lam anh huong viec dem
   if (mqtt.connected()) {
     mqtt.loop();

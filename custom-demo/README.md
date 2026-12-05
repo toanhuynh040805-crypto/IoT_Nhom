@@ -1,35 +1,34 @@
-# People Gate V2 — Giữ nguyên mạch gốc (Nhóm 17, đề tài 52)
+# People Gate V3 — Nhóm 17, đề tài 52
 
-Theo yêu cầu nhóm: diagram.json V2 giống hệt diagram.json gốc (9 linh kiện, 20 dây). Không thêm thiết bị, GPIO, Custom Chip hoặc UART2. Không cần WASI-SDK hay WASM. Các file Custom Chip cũ được giữ làm tham khảo, không được nạp trong wokwi.toml. Firmware gốc và PeopleFlow cũ không đổi.
+Giữ nguyên 9 linh kiện và 20 dây (diagram.json trùng byte bản gốc). Không Custom Chip, UART2, WASM hay GPIO mới. Bản gốc và PeopleFlow không đổi. Chỉ chạy một ESP32.
 
-## Chạy Windows
-Dừng Wokwi cũ.
+## Khởi động Windows
+Cần VS Code + PlatformIO + Wokwi, Node.js LTS, Mosquitto. Dừng Wokwi cũ.
 ```powershell
 cd D:\IoT\iot-people-counter
 git pull origin main
 cd custom-demo
-powershell -ExecutionPolicy Bypass -File .\build.ps1
-code -n .
+powershell -ExecutionPolicy Bypass -File .\start.ps1
 ```
-Chọn Wokwi: Start Simulator. Mặc định đọc HC-SR04 A (5/18) và B (19/23), LCD, LED và còi giữ nguyên. Click từng cảm biến để chỉnh khoảng cách. A rồi B là vào; B rồi A là ra; đưa cả hai về 100cm giữa các lượt.
+Hoặc double click START.bat. Script build ESP32, cài riêng Node-RED/Dashboard 2.0 vào .runtime lần đầu, dùng broker 1883 đang chạy hoặc khởi động Mosquitto, tự nạp flow cổng 11880, kiểm tra HTTP health, mở VS Code và Dashboard. Không sửa ~/.node-red, không import. Bấm F1 → Wokwi: Start Simulator trong custom-demo. Wokwi cần license/gateway phù hợp và kết nối broker local. Không tự bấm extension.
+- Dashboard http://127.0.0.1:11880/people-lab/van-hanh
+- Editor http://127.0.0.1:11880/
+- Health http://127.0.0.1:11880/people-lab/health
+- CSV http://127.0.0.1:11880/people-lab/export.csv
 
-## Dashboard
-Chạy Mosquitto (1883) và Node-RED (1880), cài Dashboard 2.0 nếu chưa có. Import custom-demo/node-red/flow.json rồi Deploy. Nếu đã import bản cũ, thay tab People Gate V2 Lab và các cấu hình Dashboard lab tương ứng hoặc cập nhật node Run result theo flow mới; không xóa flow chính. Dashboard http://127.0.0.1:1880/people-lab/van-hanh . Hoặc dùng Docker trong custom-demo (dừng broker local trùng 1883): docker compose up -d --build ; Dashboard http://127.0.0.1:11880/people-lab/van-hanh. Docker lưu context định kỳ vào volume; local mặc định RAM.
+Dừng Wokwi, chạy STOP.bat để dừng Node-RED riêng. Broker giữ lại cho chương trình khác. Nếu 11880 bận, báo lỗi, không kill process khác. Log trong .runtime/node-red.log, node-red-error.log, mqtt.log, mqtt-error.log. Không xóa .runtime nếu muốn giữ lịch sử. Nếu muốn chạy lại không build, start.ps1 -SkipBuild. Flow cũ cổng 1880 không cần xóa; V3 độc lập.
 
 ## Hai chế độ
-- Thủ công mặc định: đọc xung TRIG/ECHO của hai HC-SR04 gốc. Không thêm thiết bị.
-- Kiểm thử tự động: Dashboard MQTT gửi tên kịch bản; ESP32 sinh cặp khoảng cách theo thời gian bằng gate_model.h, dùng cùng FSM, LCD/LED/Buzzer/MQTT. Nguồn được ghi [AUTO_TEST] và Dashboard báo rõ kiểm thử phần mềm. Không phát xung ECHO giả, không điều khiển slider Wokwi, không trực tiếp gán số đếm. Mô hình người di chuyển hiển thị ở Dashboard qua telemetry. Khi hoàn tất/dừng/lỗi, quay lại HC-SR04; chờ cả hai vùng trống trước khi nhận cạnh mới. Kết quả lượt chạy cuối được giữ nguyên. Đây là firmware kiểm thử, không dùng tự động để ghi số đếm thực tế.
-- Chỉ chạy một phiên ESP32. Reset/MAX trước khi chạy kịch bản; lệnh bị bỏ qua trong lượt tự động. START chỉ được nhận khi hai cảm biến trống và FSM IDLE. STOP hủy lượt, không hoàn tác số đếm đã phát sinh.
+1. Thủ công mặc định: HC-SR04 A GPIO5/18, B GPIO19/23. A 25cm rồi B 25cm là vào; đưa hai cảm biến về 100cm giữa lượt. B rồi A là ra. LCD/LED/Buzzer nguyên vẹn; CURRENT=MAX thì LCD MAX, LED xanh; CURRENT>MAX thì đỏ/còi.
+2. Kiểm thử tự động: MQTT gửi tên kịch bản; firmware sinh mẫu khoảng cách phần mềm, chạy cùng FSM, LCD/LED/Buzzer. Không tạo xung ECHO, không đổi slider HC-SR04, không gán số đếm trực tiếp. Hình người trên Dashboard dựa trên telemetry. Kết thúc về HC-SR04, đợi hai vùng trống. Hai chế độ dùng chung bộ đếm thử nghiệm; RESET trước khi đổi chế độ nếu muốn tách số liệu. Không dùng firmware lab để ghi số khách thực tế.
+3. Dashboard có online từ telemetry không retained, ACK ứng dụng, khóa lệnh khi chạy, RESET/MAX/STOP, lưu tối đa 200 lượt và 250 sự kiện, CSV. Lịch sử context ghi đĩa định kỳ; có thể mất phần chưa flush khi tắt đột ngột.
+4. IN, OUT, NORMAL_6 (4 vào 2 ra), OVER_4, TURN, JAM, BOTH, NEAR (chỉ quan sát). PASS xác nhận tổng delta, không chứng minh độ chính xác phần cứng. STOP không hoàn tác lượt đã đếm.
 
-| Kịch bản | Mong đợi |
-|---|---|
-| IN | IN +1 |
-| OUT | OUT +1 nếu CURRENT>0 |
-| NORMAL_6 | 4 vào, 2 ra |
-| OVER_4 | 4 vào; cảnh báo ở 4 nếu bắt đầu 0 và MAX=3 |
-| TURN | Timeout, không đếm |
-| JAM | Timeout, không đếm |
-| BOTH | Cùng phát hiện, hủy |
-| NEAR | Quan sát giới hạn, không chấm PASS |
+## Demo
+RESET/MAX3; chỉnh hai HC-SR04 theo thứ tự A→B, sau đó B→A; kiểm tra LCD và Dashboard. RESET, chạy NORMAL_6; kỳ vọng 4/2/CUR2. RESET, chạy OVER_4; kỳ vọng cảnh báo ở 4. Xem lịch sử/CSV. Nếu có thời gian thử TURN/JAM (34–35 giây mô phỏng). Nói rõ kiểm thử phần mềm không phải phép đo cảm biến thật.
 
-MQTT topic cũ giữ nguyên, lab/cmd và lab/run tiếp tục dùng. Run PASS chỉ so sánh delta IN/OUT/CURRENT, không kiểm thử độ chính xác phần cứng. Chưa có kết quả chạy thực tế phiên bản này. Kiểm tra acceptance.md; GCC có thể chạy tests/model_test.c như trước.
+## Docker tùy chọn
+Không chạy cùng start.ps1. Dừng broker local nếu trùng 1883, dừng Node-RED riêng nếu trùng 11880. docker compose up -d --build. Dashboard cùng URL. Không thay thế Wokwi. MQTT anonymous chỉ cho lab local.
+
+## Kiểm thử
+node custom-demo/tests/flow_test.js từ repo; GCC chạy custom-demo/tests/model_test.c; GitHub Actions kiểm tra flow, mô hình, build PlatformIO. Xem acceptance.md. Chưa nghiệm thu V3 trên Wokwi thực tế. Các file C Custom Chip cũ trong chips chỉ tham khảo, không được nạp.

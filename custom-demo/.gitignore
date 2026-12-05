@@ -1,4 +1,5 @@
 .pio/
 .vscode/
+.runtime/
 chips/*.wasm
 *.exe
