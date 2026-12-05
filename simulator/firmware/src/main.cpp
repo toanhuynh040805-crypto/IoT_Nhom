@@ -16,11 +16,20 @@ static unsigned long inputPulse(uint8_t pin, uint8_t level, unsigned long timeou
   }
   return ::pulseIn(pin, level, timeout);
 }
+// The loop macro also rewrites mqtt.loop() inside the included source.
+ // Adapt that call without modifying the original firmware.
+class DemoMqttClient : public PubSubClient {
+public:
+  using PubSubClient::PubSubClient;
+  bool originalLoop() { return PubSubClient::loop(); }
+};
+#define PubSubClient DemoMqttClient
 #define pulseIn inputPulse
 #define loop originalLoop
 #include "../../../src/main.cpp"
 #undef loop
 #undef pulseIn
+#undef PubSubClient
 
 static char lineBuffer[96];
 static unsigned int lineLength = 0;
