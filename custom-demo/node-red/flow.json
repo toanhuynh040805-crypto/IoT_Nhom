@@ -502,7 +502,7 @@
     "order": 12,
     "width": "12",
     "height": "4",
-    "format": "<template><div v-if=\"msg.payload\" style=\"padding:12px\"><h3>{{msg.payload.scenario || 'Chưa có lượt chạy'}} · {{msg.payload.state}}</h3><p>Run ID: {{msg.payload.run_id || '—'}} | Boot: {{msg.payload.boot_id}}</p><p>IN/OUT ban đầu: {{msg.payload.before_in}} / {{msg.payload.before_out}} · CURRENT: {{msg.payload.before_current}}</p><p>IN/OUT sau: {{msg.payload.in}} / {{msg.payload.out}} · CURRENT: {{msg.payload.current}}</p><p>Dự kiến tăng IN/OUT: {{msg.payload.expected_in}} / {{msg.payload.expected_out}}</p><strong>Kết quả: {{msg.payload.verdict}}</strong><p>PASS chỉ so sánh số đếm của lượt mô phỏng, không phải độ chính xác cảm biến vật lý.</p></div><p v-else>Chờ ESP32 V2 phản hồi MQTT.</p></template>",
+    "format": "<template><div v-if=\"msg.payload\" style=\"padding:12px\"><h3>{{msg.payload.scenario || 'Chưa có lượt chạy'}} · {{msg.payload.state}}</h3><p>Nguồn đang đọc: {{msg.payload.source === 'AUTO_TEST' ? 'Bộ kiểm thử tự động' : 'HC-SR04 gốc (thủ công)'}}</p><p>Run ID: {{msg.payload.run_id || '—'}} | Boot: {{msg.payload.boot_id}}</p><p>IN/OUT ban đầu: {{msg.payload.before_in}} / {{msg.payload.before_out}} · CURRENT: {{msg.payload.before_current}}</p><p>IN/OUT sau: {{msg.payload.in}} / {{msg.payload.out}} · CURRENT: {{msg.payload.current}}</p><p>Dự kiến tăng IN/OUT: {{msg.payload.expected_in}} / {{msg.payload.expected_out}}</p><strong>Kết quả: {{msg.payload.verdict}}</strong><p>PASS chỉ so sánh số đếm của lượt mô phỏng, không phải độ chính xác cảm biến vật lý.</p></div><p v-else>Chờ ESP32 V2 phản hồi MQTT.</p></template>",
     "storeOutMessages": true,
     "passthru": true,
     "resendOnRefresh": true,

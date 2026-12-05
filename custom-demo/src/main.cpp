@@ -14,6 +14,11 @@
 #define ECHO_A 18
 #define TRIG_B 19
 #define ECHO_B 23
+// Separate automatic-test inputs. Original HC-SR04 wiring remains untouched.
+#define SIM_TRIG_A 32
+#define SIM_ECHO_A 33
+#define SIM_TRIG_B 13
+#define SIM_ECHO_B 14
 #define LED_GREEN 25
 #define LED_RED 26
 #define BUZZER 27
@@ -148,22 +153,35 @@ void publishEvent(const char* eventName) {
  int beforeIn=0,beforeOut=0,beforeCurrent=0,beforeMax=3;
  int expectedIn=0,expectedOut=0;
  bool scored=false;
+ bool manualArmed=true;
+ int endIn=0,endOut=0,endCurrent=0,endMax=3;
  unsigned long runChanged=0, lastRunPublish=0;
  bool activeRun(){return runState=="STARTING"||runState=="RUNNING"||runState=="STOPPING";}
  void publishRun(){
    if(!mqtt.connected())return;
+   const bool finished=runState=="COMPLETED"||runState=="ABORTED"||runState=="FAULT";
+   const int reportIn=finished?endIn:totalIn, reportOut=finished?endOut:totalOut;
+   const int reportCurrent=finished?endCurrent:currentPeople, reportMax=finished?endMax:maxPeople;
    String verdict="NOT_EVALUATED";
    if(runState=="COMPLETED"&&scored){
-      verdict=(totalIn-beforeIn==expectedIn&&totalOut-beforeOut==expectedOut&&
-        currentPeople==beforeCurrent+expectedIn-expectedOut)?"PASS":"FAIL";
+      verdict=(reportIn-beforeIn==expectedIn&&reportOut-beforeOut==expectedOut&&
+        reportCurrent==beforeCurrent+expectedIn-expectedOut)?"PASS":"FAIL";
    }
    String p="{\"run_id\":\""+runId+"\",\"boot_id\":\""+bootId+"\",\"scenario\":\""+scenario+
      "\",\"state\":\""+runState+"\",\"before_in\":"+String(beforeIn)+",\"before_out\":"+String(beforeOut)+
      ",\"before_current\":"+String(beforeCurrent)+",\"before_max\":"+String(beforeMax)+
-     ",\"in\":"+String(totalIn)+",\"out\":"+String(totalOut)+",\"current\":"+String(currentPeople)+
-     ",\"max\":"+String(maxPeople)+",\"expected_in\":"+String(expectedIn)+
+     ",\"in\":"+String(reportIn)+",\"out\":"+String(reportOut)+",\"current\":"+String(reportCurrent)+
+     ",\"max\":"+String(reportMax)+",\"source\":\""+String(activeRun()?"AUTO_TEST":"HC_SR04")+"\",\"expected_in\":"+String(expectedIn)+
      ",\"expected_out\":"+String(expectedOut)+",\"verdict\":\""+verdict+"\"}";
    mqtt.publish(TOPIC_RUN_STATUS,p.c_str(),true);
+ }
+ void finishRun(const char* finalState){
+   // Freeze the result before manual counting resumes.
+   endIn=totalIn;endOut=totalOut;endCurrent=currentPeople;endMax=maxPeople;
+   runState=finalState;state=IDLE;previousA=false;previousB=false;
+   manualArmed=false; // Require both original sensors clear before accepting a new edge.
+   updateOutputs();publishRun();
+   Serial.println("[SOURCE] HC-SR04 - CHO HAI CAM BIEN TRONG");
  }
  bool validRunId(const String& id){
    if(id.length()<1||id.length()>32)return false;
@@ -177,7 +195,7 @@ void publishEvent(const char* eventName) {
    }
    int sep=message.indexOf('|');if(sep<1)return;
    String id=message.substring(0,sep),name=message.substring(sep+1);
-   if(!validRunId(id)||activeRun()||id==runId||state!=IDLE||previousA||previousB)return;
+   if(!validRunId(id)||activeRun()||id==runId||state!=IDLE||previousA||previousB||!manualArmed)return;
    int ei=0,eo=0;bool score=true;
    if(name=="IN")ei=1;
    else if(name=="OUT")eo=currentPeople>0?1:0;
@@ -188,6 +206,7 @@ void publishEvent(const char* eventName) {
    else return;
    runId=id;scenario=name;beforeIn=totalIn;beforeOut=totalOut;beforeCurrent=currentPeople;beforeMax=maxPeople;
    expectedIn=ei;expectedOut=eo;scored=score;runState="STARTING";runChanged=millis();
+   Serial.println("[SOURCE] AUTO_TEST - GPIO 32/33, 13/14");
    Serial2.println("S "+runId+" "+scenario);publishRun();
  }
  void pollChip(){
@@ -196,14 +215,14 @@ void publishEvent(const char* eventName) {
      if(ch!='\n'){if(chipLine.length()<90)chipLine+=ch;continue;}
      if(chipLine=="START "+runId&&runState=="STARTING"){runState="RUNNING";runChanged=millis();publishRun();}
      else if(chipLine=="DONE "+runId&&runState=="RUNNING"){
-       runState="COMPLETED";publishRun();
+       finishRun("COMPLETED");
      }else if(chipLine=="STOP "+runId&&runState=="STOPPING"){
-       state=IDLE;previousA=false;previousB=false;updateOutputs();runState="ABORTED";publishRun();
+       finishRun("ABORTED");
      }
      chipLine="";
    }
    if(activeRun()&&millis()-runChanged>(runState=="RUNNING"?120000UL:5000UL)){
-     Serial2.println("X "+runId);state=IDLE;updateOutputs();runState="FAULT";publishRun();
+     Serial2.println("X "+runId);finishRun("FAULT");
    }
    if(millis()-lastRunPublish>=2000){lastRunPublish=millis();publishRun();}
  }
@@ -328,6 +347,12 @@ void setup() {
   pinMode(ECHO_A, INPUT);
   pinMode(TRIG_B, OUTPUT);
   pinMode(ECHO_B, INPUT);
+  pinMode(SIM_TRIG_A, OUTPUT);
+  pinMode(SIM_ECHO_A, INPUT);
+  pinMode(SIM_TRIG_B, OUTPUT);
+  pinMode(SIM_ECHO_B, INPUT);
+  digitalWrite(SIM_TRIG_A, LOW);
+  digitalWrite(SIM_TRIG_B, LOW);
   pinMode(LED_GREEN, OUTPUT);
   pinMode(LED_RED, OUTPUT);
   pinMode(BUZZER, OUTPUT);
@@ -355,16 +380,21 @@ void setup() {
 }
 
 void loop() {
-  // 1) Doc hai cam bien
-  float distanceA = readDistance(TRIG_A, ECHO_A);
+  // Only one independent input pair is read in each loop.
+  const bool automatic = activeRun();
+  float distanceA = readDistance(automatic ? SIM_TRIG_A : TRIG_A, automatic ? SIM_ECHO_A : ECHO_A);
   delay(60);
-  float distanceB = readDistance(TRIG_B, ECHO_B);
+  float distanceB = readDistance(automatic ? SIM_TRIG_B : TRIG_B, automatic ? SIM_ECHO_B : ECHO_B);
 
   bool detectedA = distanceA < DISTANCE_LIMIT_CM;
   bool detectedB = distanceB < DISTANCE_LIMIT_CM;
 
   bool eventA = detectedA && !previousA;
   bool eventB = detectedB && !previousB;
+  if (!automatic && !manualArmed) {
+    eventA = eventB = false;
+    if (!detectedA && !detectedB) manualArmed = true;
+  }
 
   previousA = detectedA;
   previousB = detectedB;
@@ -372,7 +402,7 @@ void loop() {
   // Log de test slider Wokwi
   if (millis() - lastSensorLog >= 500) {
     lastSensorLog = millis();
-    Serial.print("[SENSOR] A=");
+    Serial.print(automatic ? "[AUTO_TEST] A=" : "[HC-SR04] A=");
     Serial.print(distanceA, 1);
     Serial.print("cm ");
     Serial.print(detectedA ? "ON" : "OFF");

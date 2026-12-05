@@ -3,13 +3,13 @@
 Một lối đi chung, cảm biến A ngoài và B trong, đặt nối tiếp cùng vách. Hệ thống đếm theo thứ tự tín hiệu; không phải nhận dạng người hay cổng khóa vật lý. Mô phỏng có hình 2D ngay trong Wokwi. Không khẳng định xử lý được hai người đi sát hoặc ngược chiều.
 
 ## Kiến trúc 4 tầng
-1. Physical: môi trường Custom Chip, tín hiệu HC-SR04 tương đương, ESP32 đọc xung, LCD 16×2, LED xanh/đỏ, buzzer.
+1. Physical: hai HC-SR04 nguyên bản và bộ kiểm thử Custom Chip độc lập, ESP32 chọn nguồn đọc xung, LCD 16×2, LED xanh/đỏ, buzzer.
 2. Network: ESP32 Wi-Fi, MQTT, broker host.wokwi.internal:1883.
 3. Middleware: Mosquitto, Node-RED (luồng run/status và lịch sử context), SQLite qua PeopleFlow cũ tùy chọn.
 4. Application: Dashboard vận hành kịch bản, kết quả và lịch sử; Dashboard gốc/PeopleFlow giám sát số người.
 3P: P1 thiết bị + kết nối, P2 broker + xử lý/lưu trữ, P3 ứng dụng.
 ## Giao tiếp
-Dashboard → MQTT lab/cmd → ESP32 → UART2 S run_id scenario → chip; chip phản hồi START/DONE/STOP và sinh ECHO khi có TRIG. GPIO5/18 A, GPIO19/23 B; UART TX17/RX16. GND chung. ESP32 quyết định số đếm. MQTT lab/run gửi mã lượt, boot_id, baseline, delta mong đợi và kết quả. Đây là xác nhận cấp lượt, chưa có event_ack riêng từng sự kiện. 
+Dashboard → MQTT lab/cmd → ESP32 → UART2 S run_id scenario → chip; chip phản hồi START/DONE/STOP và sinh ECHO khi có TRIG. HC-SR04 nguyên bản GPIO5/18 A, GPIO19/23 B; bộ kiểm thử GPIO32/33 A, GPIO13/14 B; UART TX17/RX16. ESP32 đọc nguồn HC-SR04 khi không có kịch bản, nguồn kiểm thử khi chạy kịch bản; không nối chung ECHO. GND chung. ESP32 quyết định số đếm. MQTT lab/run gửi mã lượt, boot_id, baseline, delta mong đợi và kết quả. Đây là xác nhận cấp lượt, chưa có event_ack riêng từng sự kiện. 
 ## BOM phương án phần cứng (chưa mua, chưa báo giá)
 | Linh kiện | SL | Vai trò |
 |---|---:|---|
@@ -26,7 +26,7 @@ Dashboard → MQTT lab/cmd → ESP32 → UART2 S run_id scenario → chip; chip 
 | Khung lối đi | 1 | Tạo đường đi kiểm soát, không chặn lối thoát |
 Giá chưa thu thập, không công bố tổng chi phí khi chưa xác định mã linh kiện và giá nhà cung cấp. GPIO không chịu 5 V trực tiếp; phải kiểm tra mức ECHO, I2C và dòng tải buzzer trước khi lắp. Không cấp tải lớn qua chân GPIO. Không dùng mô hình này làm hệ thống an toàn được chứng nhận.
 ## Kịch bản trình bày
-- P1: mở Wokwi, giải thích A/B và hai xung ECHO; mở Dashboard để chọn IN.
+- P1: mở Wokwi, chỉ hai HC-SR04 gốc, thao tác slider để đếm; đưa cả hai về 100 cm, chờ IDLE, mở Dashboard để chọn IN tự động. Nêu rõ Custom Chip là nguồn thử riêng.
 - P2: chỉ ra MQTT lab/cmd, phản hồi lab/run; giải thích STARTING/RUNNING/COMPLETED và broker ACK khác phản hồi thiết bị.
 - P3: reset từ Dashboard cũ trước khi chạy NORMAL_6, kiểm tra 4 IN/2 OUT, CURRENT 2 (giả sử baseline 0). Sau đó reset, MAX 3, chạy OVER_4 và quan sát LED/còi ở 4.
 - Thử TURN hoặc JAM, xác nhận không đếm khi timeout. NEAR dùng để trình bày giới hạn chứ không tuyên bố đạt.

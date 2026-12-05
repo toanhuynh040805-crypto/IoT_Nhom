@@ -11,3 +11,7 @@
 | T08 | NEAR | So sánh số đếm và giới hạn thuật toán | Chưa chạy |
 | T09 | STOP / reset Wokwi | ABORTED / INTERRUPTED, boot_id | Chưa chạy |
 | T10 | Restart Docker | Lịch sử context còn sau flush | Chưa chạy |
+
+| T11 | HC-SR04 thủ công, A→B rồi B→A | Hai cảm biến gốc hoạt động; Serial [HC-SR04] | Chưa chạy |
+| T12 | Chạy IN rồi về thủ công | [AUTO_TEST] rồi [HC-SR04]; kết quả run giữ nguyên khi đếm thủ công | Chưa chạy |
+| T13 | Kết thúc khi slider gốc đang ON | Chờ cả hai OFF, không đếm cạnh giả | Chưa chạy |

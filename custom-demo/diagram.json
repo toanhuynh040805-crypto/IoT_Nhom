@@ -7,14 +7,32 @@
       "type": "board-esp32-devkit-c-v4",
       "id": "esp",
       "top": 120,
-      "left": 600,
+      "left": 520,
       "attrs": {}
+    },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "sensorA",
+      "top": -80,
+      "left": 80,
+      "attrs": {
+        "distance": "100"
+      }
+    },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "sensorB",
+      "top": 80,
+      "left": 80,
+      "attrs": {
+        "distance": "100"
+      }
     },
     {
       "type": "wokwi-lcd1602",
       "id": "lcd",
-      "top": 450,
-      "left": 480,
+      "top": 330,
+      "left": 70,
       "attrs": {
         "pins": "i2c"
       }
@@ -23,7 +41,7 @@
       "type": "wokwi-led",
       "id": "ledGreen",
       "top": -20,
-      "left": 930,
+      "left": 790,
       "attrs": {
         "color": "green"
       }
@@ -32,7 +50,7 @@
       "type": "wokwi-led",
       "id": "ledRed",
       "top": 80,
-      "left": 930,
+      "left": 790,
       "attrs": {
         "color": "red"
       }
@@ -41,7 +59,7 @@
       "type": "wokwi-resistor",
       "id": "rGreen",
       "top": 10,
-      "left": 830,
+      "left": 690,
       "attrs": {
         "value": "220"
       }
@@ -50,7 +68,7 @@
       "type": "wokwi-resistor",
       "id": "rRed",
       "top": 110,
-      "left": 830,
+      "left": 690,
       "attrs": {
         "value": "220"
       }
@@ -59,7 +77,7 @@
       "type": "wokwi-buzzer",
       "id": "buzzer",
       "top": 220,
-      "left": 930,
+      "left": 790,
       "attrs": {
         "volume": "0.1"
       }
@@ -67,12 +85,60 @@
     {
       "type": "chip-people-gate",
       "id": "gate",
-      "top": -160,
-      "left": -220,
+      "top": -390,
+      "left": 80,
       "attrs": {}
     }
   ],
   "connections": [
+    [
+      "sensorA:VCC",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "sensorA:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "sensorA:TRIG",
+      "esp:5",
+      "green",
+      []
+    ],
+    [
+      "sensorA:ECHO",
+      "esp:18",
+      "green",
+      []
+    ],
+    [
+      "sensorB:VCC",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "sensorB:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "sensorB:TRIG",
+      "esp:19",
+      "green",
+      []
+    ],
+    [
+      "sensorB:ECHO",
+      "esp:23",
+      "green",
+      []
+    ],
     [
       "lcd:VCC",
       "esp:5V",
@@ -147,25 +213,25 @@
     ],
     [
       "gate:TRIG_A",
-      "esp:5",
+      "esp:32",
       "green",
       []
     ],
     [
       "gate:ECHO_A",
-      "esp:18",
+      "esp:33",
       "blue",
       []
     ],
     [
       "gate:TRIG_B",
-      "esp:19",
+      "esp:13",
       "green",
       []
     ],
     [
       "gate:ECHO_B",
-      "esp:23",
+      "esp:14",
       "blue",
       []
     ],
