@@ -1,6 +1,6 @@
 # People Gate V2 — Wokwi Custom Chip (Nhóm 17, đề tài 52)
 
-Phiên bản bổ sung độc lập. Giữ nguyên src/main.cpp, simulator/PeopleFlow, Node-RED và mạch gốc. Giữ nguyên toàn bộ 9 linh kiện và 19 dây kết nối của diagram.json gốc trong diagram V2, kể cả hai HC-SR04 tiêu chuẩn. Mặc định ESP32 đọc HC-SR04 như trước; Custom Chip là bộ kiểm thử bổ sung, tạo xung ECHO trên một cặp đầu vào độc lập khi chạy kịch bản, **không tính số khách**. Không nối chung hai ngõ ECHO. Không dùng RFC2217 hoặc Python để điều khiển mô hình mới.
+Phiên bản bổ sung độc lập. Giữ nguyên src/main.cpp, simulator/PeopleFlow, Node-RED và mạch gốc. Giữ nguyên toàn bộ 9 linh kiện và 20 dây kết nối của diagram.json gốc trong diagram V2, kể cả hai HC-SR04 tiêu chuẩn. Mặc định ESP32 đọc HC-SR04 như trước; Custom Chip là bộ kiểm thử bổ sung, tạo xung ECHO trên một cặp đầu vào độc lập khi chạy kịch bản, **không tính số khách**. Không nối chung hai ngõ ECHO. Không dùng RFC2217 hoặc Python để điều khiển mô hình mới.
 
 ## 1. Build trên Windows
 Dừng mô phỏng cũ trước để tránh hai ESP32 cùng topic. Tại thư mục gốc repo:
