@@ -9,7 +9,7 @@ typedef struct { int x, x2, a, b; bool visible, second, done; } sample_t;
 static int abs_i(int x){return x<0?-x:x;}
 static int pass_x(uint32_t ms,bool out){int x=-100+(int)(ms*200/3600);if(x>100)x=100;return out?-x:x;}
 static sample_t sample(const char* scenario,uint32_t ms){
- sample_t s={.x=-100,.x2=100,.a=100,.b=100,.visible=true};
+ sample_t s={0}; s.x=-100; s.x2=100; s.a=100; s.b=100; s.visible=true;
  if(!strcmp(scenario,"NORMAL_6")||!strcmp(scenario,"OVER_4")||!strcmp(scenario,"IN")||!strcmp(scenario,"OUT")){
    int n=!strcmp(scenario,"NORMAL_6")?6:!strcmp(scenario,"OVER_4")?4:1;
    uint32_t k=ms/4400, t=ms%4400;

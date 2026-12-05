@@ -1,17 +1,13 @@
-# Ma trận nghiệm thu (chưa đo thực tế)
-| ID | Điều kiện | Quan sát cần lưu | Kết quả |
+# Nghiệm thu bản giữ nguyên mạch (chưa chạy trên máy người dùng)
+| ID | Thao tác | Mong đợi | Kết quả |
 |---|---|---|---|
-| T01 | Build WASM + ESP32 | log SUCCESS | Chưa chạy |
-| T02 | MQTT kết nối, IN từ CURRENT 0 | Custom Chip, LCD, MQTT +1, run PASS | Chưa chạy |
-| T03 | OUT từ CURRENT 1 | LCD về 0, OUT +1 | Chưa chạy |
-| T04 | NORMAL_6 từ 0 MAX3 | 4 IN, 2 OUT; CURRENT2, từng sự kiện | Chưa chạy |
-| T05 | OVER_4 từ 0 MAX3 | MAX ở 3, LED đỏ/còi ở 4 | Chưa chạy |
-| T06 | TURN, JAM | Timeout, delta 0 | Chưa chạy |
-| T07 | BOTH | Hủy lượt, kiểm tra cạnh đồng thời | Chưa chạy |
-| T08 | NEAR | So sánh số đếm và giới hạn thuật toán | Chưa chạy |
-| T09 | STOP / reset Wokwi | ABORTED / INTERRUPTED, boot_id | Chưa chạy |
-| T10 | Restart Docker | Lịch sử context còn sau flush | Chưa chạy |
-
-| T11 | HC-SR04 thủ công, A→B rồi B→A | Hai cảm biến gốc hoạt động; Serial [HC-SR04] | Chưa chạy |
-| T12 | Chạy IN rồi về thủ công | [AUTO_TEST] rồi [HC-SR04]; kết quả run giữ nguyên khi đếm thủ công | Chưa chạy |
-| T13 | Kết thúc khi slider gốc đang ON | Chờ cả hai OFF, không đếm cạnh giả | Chưa chạy |
+| T01 | Build ESP32 | SUCCESS, không cần WASM | Chưa chạy |
+| T02 | So sánh diagram.json | 9 linh kiện, 20 dây, trùng gốc | Kiểm tra mã |
+| T03 | HC-SR04 A→B | IN+1, LCD cập nhật | Chưa chạy |
+| T04 | HC-SR04 B→A | OUT+1 khi có người | Chưa chạy |
+| T05 | Auto IN / NORMAL_6 | Delta 1/0 và 4/2 | Chưa chạy |
+| T06 | Auto OVER_4 từ 0 MAX3 | LED đỏ và còi ở 4 | Chưa chạy |
+| T07 | TURN / JAM / BOTH | Delta 0 | Chưa chạy |
+| T08 | NEAR | Quan sát giới hạn | Chưa chạy |
+| T09 | STOP / về thủ công | Kết quả đóng băng, chờ vùng trống | Chưa chạy |
+| T10 | Dashboard | Vị trí và khoảng cách giả lập, ghi nguồn | Chưa chạy |

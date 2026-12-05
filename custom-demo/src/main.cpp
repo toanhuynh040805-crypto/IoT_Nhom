@@ -3,6 +3,7 @@
 #include <PubSubClient.h>
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
+#include "../chips/gate_model.h"
 
 // =====================================================
 // DE TAI 52 - NHOM 17
@@ -14,11 +15,6 @@
 #define ECHO_A 18
 #define TRIG_B 19
 #define ECHO_B 23
-// Separate automatic-test inputs. Original HC-SR04 wiring remains untouched.
-#define SIM_TRIG_A 32
-#define SIM_ECHO_A 33
-#define SIM_TRIG_B 13
-#define SIM_ECHO_B 14
 #define LED_GREEN 25
 #define LED_RED 26
 #define BUZZER 27
@@ -145,10 +141,11 @@ void publishEvent(const char* eventName) {
 }
 
 
- // V2 lab: original counting rules, real simulated GPIO pulses, scenario orchestration via UART2.
+ // V2 lab: software test samples only; original circuit and hardware inputs unchanged.
  const char* TOPIC_RUN_CMD="nhom17/people/lab/cmd";
  const char* TOPIC_RUN_STATUS="nhom17/people/lab/run";
- String runId="", scenario="", runState="IDLE", chipLine="";
+ String runId="", scenario="", runState="IDLE";
+ sample_t demoSample = {};
  String bootId="";
  int beforeIn=0,beforeOut=0,beforeCurrent=0,beforeMax=3;
  int expectedIn=0,expectedOut=0;
@@ -156,7 +153,7 @@ void publishEvent(const char* eventName) {
  bool manualArmed=true;
  int endIn=0,endOut=0,endCurrent=0,endMax=3;
  unsigned long runChanged=0, lastRunPublish=0;
- bool activeRun(){return runState=="STARTING"||runState=="RUNNING"||runState=="STOPPING";}
+ bool activeRun(){return runState=="RUNNING";}
  void publishRun(){
    if(!mqtt.connected())return;
    const bool finished=runState=="COMPLETED"||runState=="ABORTED"||runState=="FAULT";
@@ -171,7 +168,12 @@ void publishEvent(const char* eventName) {
      "\",\"state\":\""+runState+"\",\"before_in\":"+String(beforeIn)+",\"before_out\":"+String(beforeOut)+
      ",\"before_current\":"+String(beforeCurrent)+",\"before_max\":"+String(beforeMax)+
      ",\"in\":"+String(reportIn)+",\"out\":"+String(reportOut)+",\"current\":"+String(reportCurrent)+
-     ",\"max\":"+String(reportMax)+",\"source\":\""+String(activeRun()?"AUTO_TEST":"HC_SR04")+"\",\"expected_in\":"+String(expectedIn)+
+     ",\"max\":"+String(reportMax)+",\"source\":\""+String(activeRun()?"AUTO_TEST":"HC_SR04")+
+     "\",\"a\":"+String(activeRun()?demoSample.a:100)+",\"b\":"+String(activeRun()?demoSample.b:100)+
+     ",\"x\":"+String(demoSample.x)+",\"x2\":"+String(demoSample.x2)+
+     ",\"visible\":"+String(activeRun()&&demoSample.visible?"true":"false")+
+     ",\"second\":"+String(activeRun()&&demoSample.second?"true":"false")+
+     ",\"expected_in\":"+String(expectedIn)+
      ",\"expected_out\":"+String(expectedOut)+",\"verdict\":\""+verdict+"\"}";
    mqtt.publish(TOPIC_RUN_STATUS,p.c_str(),true);
  }
@@ -190,7 +192,7 @@ void publishEvent(const char* eventName) {
  }
  void runCommand(String message){
    if(message=="STOP"){
-     if(activeRun()){Serial2.println("X "+runId);runState="STOPPING";runChanged=millis();publishRun();}
+     if(activeRun())finishRun("ABORTED");
      return;
    }
    int sep=message.indexOf('|');if(sep<1)return;
@@ -205,26 +207,16 @@ void publishEvent(const char* eventName) {
    else if(name=="NEAR")score=false;
    else return;
    runId=id;scenario=name;beforeIn=totalIn;beforeOut=totalOut;beforeCurrent=currentPeople;beforeMax=maxPeople;
-   expectedIn=ei;expectedOut=eo;scored=score;runState="STARTING";runChanged=millis();
-   Serial.println("[SOURCE] AUTO_TEST - GPIO 32/33, 13/14");
-   Serial2.println("S "+runId+" "+scenario);publishRun();
+   expectedIn=ei;expectedOut=eo;scored=score;runState="RUNNING";runChanged=millis();
+   demoSample=sample(scenario.c_str(),0);
+   Serial.println("[SOURCE] SOFTWARE TEST - NO EXTRA HARDWARE");
+   publishRun();
  }
- void pollChip(){
-   while(Serial2.available()){
-     char ch=(char)Serial2.read();if(ch=='\r')continue;
-     if(ch!='\n'){if(chipLine.length()<90)chipLine+=ch;continue;}
-     if(chipLine=="START "+runId&&runState=="STARTING"){runState="RUNNING";runChanged=millis();publishRun();}
-     else if(chipLine=="DONE "+runId&&runState=="RUNNING"){
-       finishRun("COMPLETED");
-     }else if(chipLine=="STOP "+runId&&runState=="STOPPING"){
-       finishRun("ABORTED");
-     }
-     chipLine="";
-   }
-   if(activeRun()&&millis()-runChanged>(runState=="RUNNING"?120000UL:5000UL)){
-     Serial2.println("X "+runId);finishRun("FAULT");
-   }
-   if(millis()-lastRunPublish>=2000){lastRunPublish=millis();publishRun();}
+ void pollRun(bool sampledAutomatic){
+   if(sampledAutomatic&&activeRun()&&demoSample.done)finishRun("COMPLETED");
+   if(activeRun()&&millis()-runChanged>120000UL)finishRun("FAULT");
+   unsigned long interval=activeRun()?500UL:2000UL;
+   if(millis()-lastRunPublish>=interval){lastRunPublish=millis();publishRun();}
  }
 
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
@@ -337,7 +329,6 @@ void confirmOut() {
 
 void setup() {
   Serial.begin(115200);
-  Serial2.begin(115200,SERIAL_8N1,16,17);
   bootId=String(esp_random(),HEX);
   delay(100);
   Serial.println();
@@ -347,12 +338,6 @@ void setup() {
   pinMode(ECHO_A, INPUT);
   pinMode(TRIG_B, OUTPUT);
   pinMode(ECHO_B, INPUT);
-  pinMode(SIM_TRIG_A, OUTPUT);
-  pinMode(SIM_ECHO_A, INPUT);
-  pinMode(SIM_TRIG_B, OUTPUT);
-  pinMode(SIM_ECHO_B, INPUT);
-  digitalWrite(SIM_TRIG_A, LOW);
-  digitalWrite(SIM_TRIG_B, LOW);
   pinMode(LED_GREEN, OUTPUT);
   pinMode(LED_RED, OUTPUT);
   pinMode(BUZZER, OUTPUT);
@@ -380,11 +365,19 @@ void setup() {
 }
 
 void loop() {
-  // Only one independent input pair is read in each loop.
+  // Automatic lab exercises inject distance samples, never GPIO or counter values.
+  // Manual mode always reads the two original HC-SR04 components.
   const bool automatic = activeRun();
-  float distanceA = readDistance(automatic ? SIM_TRIG_A : TRIG_A, automatic ? SIM_ECHO_A : ECHO_A);
-  delay(60);
-  float distanceB = readDistance(automatic ? SIM_TRIG_B : TRIG_B, automatic ? SIM_ECHO_B : ECHO_B);
+  float distanceA, distanceB;
+  if (automatic) {
+    demoSample = sample(scenario.c_str(), (uint32_t)(millis()-runChanged));
+    distanceA = demoSample.a; distanceB = demoSample.b;
+    delay(60);
+  } else {
+    distanceA = readDistance(TRIG_A, ECHO_A);
+    delay(60);
+    distanceB = readDistance(TRIG_B, ECHO_B);
+  }
 
   bool detectedA = distanceA < DISTANCE_LIMIT_CM;
   bool detectedB = distanceB < DISTANCE_LIMIT_CM;
@@ -477,6 +470,6 @@ void loop() {
     }
   }
 
-  pollChip();
+  pollRun(automatic);
   delay(80);
 }
