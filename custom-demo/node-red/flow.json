@@ -1,0 +1,540 @@
+[
+  {
+    "id": "labtab17",
+    "type": "tab",
+    "label": "People Gate V2 Lab",
+    "disabled": false,
+    "info": "Independent Custom Chip demo"
+  },
+  {
+    "id": "labbroker17",
+    "type": "mqtt-broker",
+    "name": "People Gate broker",
+    "broker": "127.0.0.1",
+    "port": "1883",
+    "clientid": "",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "birthQos": "0",
+    "birthPayload": "",
+    "birthMsg": {},
+    "closeTopic": "",
+    "closeQos": "0",
+    "closePayload": "",
+    "closeMsg": {},
+    "willTopic": "",
+    "willQos": "0",
+    "willPayload": "",
+    "willMsg": {}
+  },
+  {
+    "id": "labbase17",
+    "type": "ui-base",
+    "name": "People Gate Lab",
+    "path": "/people-lab",
+    "includeClientData": true,
+    "acceptsClientConfig": [
+      "ui-notification",
+      "ui-control"
+    ],
+    "showPathInSidebar": false
+  },
+  {
+    "id": "labtheme17",
+    "type": "ui-theme",
+    "name": "People Gate theme",
+    "colors": {
+      "surface": "#ffffff",
+      "primary": "#1565c0",
+      "bgPage": "#f3f6f9",
+      "groupBg": "#ffffff",
+      "groupOutline": "#d9e2ec"
+    },
+    "sizes": {
+      "pagePadding": "12px",
+      "groupGap": "12px",
+      "groupBorderRadius": "8px",
+      "widgetGap": "12px"
+    }
+  },
+  {
+    "id": "labpage17",
+    "type": "ui-page",
+    "name": "Vận hành mô phỏng",
+    "ui": "labbase17",
+    "path": "/van-hanh",
+    "icon": "account-group",
+    "layout": "grid",
+    "theme": "labtheme17",
+    "order": 1,
+    "className": "",
+    "visible": "true",
+    "disabled": "false"
+  },
+  {
+    "id": "labgroup17",
+    "type": "ui-group",
+    "name": "Kịch bản và kết quả",
+    "page": "labpage17",
+    "width": "12",
+    "height": "1",
+    "order": 1,
+    "showTitle": true,
+    "className": "",
+    "visible": "true",
+    "disabled": "false"
+  },
+  {
+    "id": "labRunIn",
+    "type": "mqtt in",
+    "z": "labtab17",
+    "name": "nhom17/people/lab/run",
+    "topic": "nhom17/people/lab/run",
+    "qos": "1",
+    "datatype": "utf8",
+    "broker": "labbroker17",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 100,
+    "wires": [
+      [
+        "labRunFn"
+      ]
+    ]
+  },
+  {
+    "id": "labStatusIn",
+    "type": "mqtt in",
+    "z": "labtab17",
+    "name": "nhom17/people/status",
+    "topic": "nhom17/people/status",
+    "qos": "1",
+    "datatype": "utf8",
+    "broker": "labbroker17",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 180,
+    "wires": [
+      [
+        "labStatusFn"
+      ]
+    ]
+  },
+  {
+    "id": "labRunFn",
+    "type": "function",
+    "z": "labtab17",
+    "name": "Run history (context)",
+    "func": "let p;try{p=JSON.parse(msg.payload)}catch{return null}\nif(!p||typeof p.run_id!==\"string\"||typeof p.boot_id!==\"string\")return null;\nlet runs=flow.get(\"labRuns\")||[];\nconst terminal=[\"COMPLETED\",\"ABORTED\",\"FAULT\",\"INTERRUPTED\"];\nlet previous=flow.get(\"labLast\");\nif(previous&&previous.boot_id!==p.boot_id&&previous.run_id&&!terminal.includes(previous.state)){\n const old={...previous,state:\"INTERRUPTED\",verdict:\"NOT_EVALUATED\",received_at:new Date().toISOString()};\n runs=runs.filter(x=>x.run_id!==old.run_id);runs.unshift(old);\n}\np.received_at=new Date().toISOString();\nif(p.run_id){runs=runs.filter(x=>x.run_id!==p.run_id);runs.unshift(p);}\nruns=runs.slice(0,100);flow.set(\"labRuns\",runs);flow.set(\"labLast\",p);\nreturn [{payload:p},{payload:runs}];",
+    "outputs": 2,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 420,
+    "y": 100,
+    "wires": [
+      [
+        "labView"
+      ],
+      [
+        "labHistory"
+      ]
+    ]
+  },
+  {
+    "id": "labStatusFn",
+    "type": "function",
+    "z": "labtab17",
+    "name": "Live occupancy",
+    "func": "try{const p=JSON.parse(msg.payload);return {payload:\"IN \"+p.in+\" | OUT \"+p.out+\" | CURRENT \"+p.current+\" / \"+p.max+\" | \"+p.status};}catch{return null}",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 420,
+    "y": 180,
+    "wires": [
+      [
+        "labCounts"
+      ]
+    ]
+  },
+  {
+    "id": "labOut",
+    "type": "mqtt out",
+    "z": "labtab17",
+    "name": "Scenario command",
+    "topic": "",
+    "qos": "",
+    "retain": "",
+    "respTopic": "",
+    "contentType": "",
+    "userProps": "",
+    "correl": "",
+    "expiry": "",
+    "broker": "labbroker17",
+    "x": 790,
+    "y": 300,
+    "wires": []
+  },
+  {
+    "id": "labCmd",
+    "type": "function",
+    "z": "labtab17",
+    "name": "Build run ID",
+    "func": "let s=String(msg.payload);msg.topic=\"nhom17/people/lab/cmd\";\nif(s===\"STOP\"){msg.payload=\"STOP\";return msg;}\nif(![\"IN\",\"OUT\",\"NORMAL_6\",\"OVER_4\",\"TURN\",\"JAM\",\"BOTH\",\"NEAR\"].includes(s))return null;\nmsg.payload=Date.now().toString(36)+\"-\"+Math.random().toString(36).slice(2,9)+\"|\"+s;return msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 490,
+    "y": 300,
+    "wires": [
+      [
+        "labOut"
+      ]
+    ]
+  },
+  {
+    "id": "labBtn0",
+    "type": "ui-button",
+    "z": "labtab17",
+    "group": "labgroup17",
+    "name": "Khách vào",
+    "label": "Khách vào",
+    "order": 2,
+    "width": "3",
+    "height": "1",
+    "emulateClick": false,
+    "tooltip": "Chạy nếu thiết bị IDLE",
+    "color": "",
+    "bgcolor": "",
+    "className": "",
+    "icon": "play_arrow",
+    "iconPosition": "left",
+    "payload": "IN",
+    "payloadType": "str",
+    "topic": "",
+    "topicType": "str",
+    "x": 150,
+    "y": 300,
+    "wires": [
+      [
+        "labCmd"
+      ]
+    ]
+  },
+  {
+    "id": "labBtn1",
+    "type": "ui-button",
+    "z": "labtab17",
+    "group": "labgroup17",
+    "name": "Khách ra",
+    "label": "Khách ra",
+    "order": 3,
+    "width": "3",
+    "height": "1",
+    "emulateClick": false,
+    "tooltip": "Chạy nếu thiết bị IDLE",
+    "color": "",
+    "bgcolor": "",
+    "className": "",
+    "icon": "play_arrow",
+    "iconPosition": "left",
+    "payload": "OUT",
+    "payloadType": "str",
+    "topic": "",
+    "topicType": "str",
+    "x": 150,
+    "y": 355,
+    "wires": [
+      [
+        "labCmd"
+      ]
+    ]
+  },
+  {
+    "id": "labBtn2",
+    "type": "ui-button",
+    "z": "labtab17",
+    "group": "labgroup17",
+    "name": "6 lượt chuẩn",
+    "label": "6 lượt chuẩn",
+    "order": 4,
+    "width": "3",
+    "height": "1",
+    "emulateClick": false,
+    "tooltip": "Chạy nếu thiết bị IDLE",
+    "color": "",
+    "bgcolor": "",
+    "className": "",
+    "icon": "play_arrow",
+    "iconPosition": "left",
+    "payload": "NORMAL_6",
+    "payloadType": "str",
+    "topic": "",
+    "topicType": "str",
+    "x": 150,
+    "y": 410,
+    "wires": [
+      [
+        "labCmd"
+      ]
+    ]
+  },
+  {
+    "id": "labBtn3",
+    "type": "ui-button",
+    "z": "labtab17",
+    "group": "labgroup17",
+    "name": "4 lượt vào",
+    "label": "4 lượt vào",
+    "order": 5,
+    "width": "3",
+    "height": "1",
+    "emulateClick": false,
+    "tooltip": "Chạy nếu thiết bị IDLE",
+    "color": "",
+    "bgcolor": "",
+    "className": "",
+    "icon": "play_arrow",
+    "iconPosition": "left",
+    "payload": "OVER_4",
+    "payloadType": "str",
+    "topic": "",
+    "topicType": "str",
+    "x": 150,
+    "y": 465,
+    "wires": [
+      [
+        "labCmd"
+      ]
+    ]
+  },
+  {
+    "id": "labBtn4",
+    "type": "ui-button",
+    "z": "labtab17",
+    "group": "labgroup17",
+    "name": "Quay đầu",
+    "label": "Quay đầu",
+    "order": 6,
+    "width": "3",
+    "height": "1",
+    "emulateClick": false,
+    "tooltip": "Chạy nếu thiết bị IDLE",
+    "color": "",
+    "bgcolor": "",
+    "className": "",
+    "icon": "play_arrow",
+    "iconPosition": "left",
+    "payload": "TURN",
+    "payloadType": "str",
+    "topic": "",
+    "topicType": "str",
+    "x": 150,
+    "y": 520,
+    "wires": [
+      [
+        "labCmd"
+      ]
+    ]
+  },
+  {
+    "id": "labBtn5",
+    "type": "ui-button",
+    "z": "labtab17",
+    "group": "labgroup17",
+    "name": "Kẹt tại A",
+    "label": "Kẹt tại A",
+    "order": 7,
+    "width": "3",
+    "height": "1",
+    "emulateClick": false,
+    "tooltip": "Chạy nếu thiết bị IDLE",
+    "color": "",
+    "bgcolor": "",
+    "className": "",
+    "icon": "play_arrow",
+    "iconPosition": "left",
+    "payload": "JAM",
+    "payloadType": "str",
+    "topic": "",
+    "topicType": "str",
+    "x": 150,
+    "y": 575,
+    "wires": [
+      [
+        "labCmd"
+      ]
+    ]
+  },
+  {
+    "id": "labBtn6",
+    "type": "ui-button",
+    "z": "labtab17",
+    "group": "labgroup17",
+    "name": "A+B cùng lúc",
+    "label": "A+B cùng lúc",
+    "order": 8,
+    "width": "3",
+    "height": "1",
+    "emulateClick": false,
+    "tooltip": "Chạy nếu thiết bị IDLE",
+    "color": "",
+    "bgcolor": "",
+    "className": "",
+    "icon": "play_arrow",
+    "iconPosition": "left",
+    "payload": "BOTH",
+    "payloadType": "str",
+    "topic": "",
+    "topicType": "str",
+    "x": 150,
+    "y": 630,
+    "wires": [
+      [
+        "labCmd"
+      ]
+    ]
+  },
+  {
+    "id": "labBtn7",
+    "type": "ui-button",
+    "z": "labtab17",
+    "group": "labgroup17",
+    "name": "Hai người sát nhau",
+    "label": "Hai người sát nhau",
+    "order": 9,
+    "width": "3",
+    "height": "1",
+    "emulateClick": false,
+    "tooltip": "Chạy nếu thiết bị IDLE",
+    "color": "",
+    "bgcolor": "",
+    "className": "",
+    "icon": "play_arrow",
+    "iconPosition": "left",
+    "payload": "NEAR",
+    "payloadType": "str",
+    "topic": "",
+    "topicType": "str",
+    "x": 150,
+    "y": 685,
+    "wires": [
+      [
+        "labCmd"
+      ]
+    ]
+  },
+  {
+    "id": "labBtn8",
+    "type": "ui-button",
+    "z": "labtab17",
+    "group": "labgroup17",
+    "name": "Dừng kịch bản",
+    "label": "Dừng kịch bản",
+    "order": 10,
+    "width": "3",
+    "height": "1",
+    "emulateClick": false,
+    "tooltip": "Chạy nếu thiết bị IDLE",
+    "color": "",
+    "bgcolor": "",
+    "className": "",
+    "icon": "stop",
+    "iconPosition": "left",
+    "payload": "STOP",
+    "payloadType": "str",
+    "topic": "",
+    "topicType": "str",
+    "x": 150,
+    "y": 740,
+    "wires": [
+      [
+        "labCmd"
+      ]
+    ]
+  },
+  {
+    "id": "labCounts",
+    "type": "ui-text",
+    "z": "labtab17",
+    "group": "labgroup17",
+    "order": 1,
+    "width": "12",
+    "height": "1",
+    "name": "Live counts",
+    "label": "Kết quả ESP32",
+    "format": "{{msg.payload}}",
+    "layout": "row-spread",
+    "style": true,
+    "font": "",
+    "fontSize": 20,
+    "color": "#1565c0",
+    "className": "",
+    "x": 770,
+    "y": 180,
+    "wires": []
+  },
+  {
+    "id": "labView",
+    "type": "ui-template",
+    "z": "labtab17",
+    "group": "labgroup17",
+    "page": "",
+    "ui": "",
+    "name": "Run result",
+    "order": 12,
+    "width": "12",
+    "height": "4",
+    "format": "<template><div v-if=\"msg.payload\" style=\"padding:12px\"><h3>{{msg.payload.scenario || 'Chưa có lượt chạy'}} · {{msg.payload.state}}</h3><p>Run ID: {{msg.payload.run_id || '—'}} | Boot: {{msg.payload.boot_id}}</p><p>IN/OUT ban đầu: {{msg.payload.before_in}} / {{msg.payload.before_out}} · CURRENT: {{msg.payload.before_current}}</p><p>IN/OUT sau: {{msg.payload.in}} / {{msg.payload.out}} · CURRENT: {{msg.payload.current}}</p><p>Dự kiến tăng IN/OUT: {{msg.payload.expected_in}} / {{msg.payload.expected_out}}</p><strong>Kết quả: {{msg.payload.verdict}}</strong><p>PASS chỉ so sánh số đếm của lượt mô phỏng, không phải độ chính xác cảm biến vật lý.</p></div><p v-else>Chờ ESP32 V2 phản hồi MQTT.</p></template>",
+    "storeOutMessages": true,
+    "passthru": true,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 770,
+    "y": 100,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "labHistory",
+    "type": "ui-template",
+    "z": "labtab17",
+    "group": "labgroup17",
+    "page": "",
+    "ui": "",
+    "name": "Run history",
+    "order": 13,
+    "width": "12",
+    "height": "6",
+    "format": "<template><div style=\"overflow:auto;padding:8px\"><table style=\"width:100%;text-align:left;border-collapse:collapse\"><thead><tr><th>Run ID</th><th>Kịch bản</th><th>Trạng thái</th><th>ΔIN</th><th>ΔOUT</th><th>Đánh giá</th></tr></thead><tbody><tr v-for=\"r in (Array.isArray(msg.payload)?msg.payload:[])\" :key=\"r.run_id\"><td>{{r.run_id}}</td><td>{{r.scenario}}</td><td>{{r.state}}</td><td>{{r.in-r.before_in}}</td><td>{{r.out-r.before_out}}</td><td>{{r.verdict}}</td></tr></tbody></table><p>Tối đa 100 lượt. Chế độ Docker lưu context vào volume; Node-RED cài local mặc định chỉ lưu RAM.</p></div></template>",
+    "storeOutMessages": true,
+    "passthru": true,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 770,
+    "y": 140,
+    "wires": [
+      []
+    ]
+  }
+]
