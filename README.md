@@ -44,3 +44,6 @@ Tắt các mô phỏng và dịch vụ Node-RED cũ; giữ lại broker MQTT n�
 
 ## Mô hình cafe 3D
 Không gian cutaway có sàn lát, khung cửa, quầy cafe, bàn ghế, cây, biển chỉ dẫn, nhân vật có tay/chân chuyển động và xoay mặt theo chiều đi. A–B vẫn 40 cm, hai sensor generic và boundingObject thân khách giữ nguyên. Các trang trí chỉ là hình học hiển thị, không thêm thiết bị IoT hoặc vật cản trong vùng đo. Đèn 3D và HUD đọc trạng thái ESP32 qua MQTT, không tự đếm: xanh còn chỗ, vàng đạt giới hạn (chỉ là hiển thị 3D; LED vật lý vẫn xanh), đỏ vượt, xám khi mất dữ liệu. Bản cập nhật chỉ cần mở lại Webots, không build lại Wokwi nếu đã dùng firmware main. Kiểm tra trên Webots R2027a ở Real-time; hình ảnh và đồng bộ tốc độ mới cần nghiệm thu thực tế.
+
+## Reset và xác nhận lệnh
+Dashboard gửi QoS1 không retained, payload id|value. Firmware đăng ký từng topic cmd/reset, cmd/max, cmd/mode, ghi [CMD] trong Serial Monitor và phản hồi cmd_id/cmd_action/cmd_result trong status. Dashboard chỉ báo thành công khi nhận xác nhận đúng mã. Reset giữ MAX và lịch sử; dừng Webots bằng X trước khi Reset. Sau cập nhật này phải build lại Wokwi, khởi động lại Node-RED và Ctrl+F5 trình duyệt.

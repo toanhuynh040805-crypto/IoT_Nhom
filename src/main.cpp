@@ -15,6 +15,7 @@ float a=100,b=100;
 uint32_t lastFrame=0,lastTick=0,lastPub=0,lastConnect=0,lastWifi=0,seq=0;
 unsigned long session=0;
 String boot;
+String lastCommandId="", lastCommandAction="", lastCommandResult="";
 const int TRIG_A=5,ECHO_A=18,TRIG_B=19,ECHO_B=23,GREEN=25,RED=26,BUZZER=27;
 void line(int row,String s){while(s.length()<16)s+=" ";lcd.setCursor(0,row);lcd.print(s.substring(0,16));}
 float distance(int t,int e){digitalWrite(t,LOW);delayMicroseconds(2);digitalWrite(t,HIGH);delayMicroseconds(10);digitalWrite(t,LOW);unsigned long us=pulseIn(e,HIGH,30000);return us?us*0.017f:999;}
@@ -28,8 +29,8 @@ void outputs(){
 }
 void report(const char* event=nullptr){
  if(!mqtt.connected())return;
- char buf[384];
- snprintf(buf,sizeof(buf),"{\"in\":%d,\"out\":%d,\"current\":%d,\"max\":%d,\"a\":%.1f,\"b\":%.1f,\"source\":\"%s\",\"fresh\":%s,\"fsm\":\"%s\",\"status\":\"%s\",\"boot_id\":\"%s\"}",gate.in,gate.out,gate.current(),gate.maximum,a,b,useWebots?"WEBOTS":"HC_SR04",fresh?"true":"false",gate.name(),gate.current()>gate.maximum?"OVER_LIMIT":gate.current()==gate.maximum?"MAX":"AVAILABLE",boot.c_str());
+ char buf[448];
+ snprintf(buf,sizeof(buf),"{\"in\":%d,\"out\":%d,\"current\":%d,\"max\":%d,\"a\":%.1f,\"b\":%.1f,\"source\":\"%s\",\"fresh\":%s,\"fsm\":\"%s\",\"status\":\"%s\",\"boot_id\":\"%s\",\"cmd_id\":\"%s\",\"cmd_action\":\"%s\",\"cmd_result\":\"%s\"}",gate.in,gate.out,gate.current(),gate.maximum,a,b,useWebots?"WEBOTS":"HC_SR04",fresh?"true":"false",gate.name(),gate.current()>gate.maximum?"OVER_LIMIT":gate.current()==gate.maximum?"MAX":"AVAILABLE",boot.c_str(),lastCommandId.c_str(),lastCommandAction.c_str(),lastCommandResult.c_str());
  mqtt.publish(ROOT "status",buf,false);
  if(event){char ev[128];snprintf(ev,sizeof(ev),"{\"event\":\"%s\",\"in\":%d,\"out\":%d,\"current\":%d,\"boot_id\":\"%s\"}",event,gate.in,gate.out,gate.current(),boot.c_str());mqtt.publish(ROOT "event",ev,false);}
 }
@@ -48,13 +49,32 @@ void callback(char* topic,byte* payload,unsigned len){
    if(!fresh||millis()-lastFrame>1200)gate.armAgain();
    seq=n;lastFrame=millis();fresh=true;sample(x,y);return;
  }
- if(!strcmp(topic,ROOT "cmd/reset")&&!strcmp(s,"RESET")){gate.reset();outputs();report("RESET");}
- else if(!strcmp(topic,ROOT "cmd/max")){
-   char* end;long n=strtol(s,&end,10);
-   if(*s&&!*end&&n>=1&&n<=999){gate.maximum=n;outputs();report("SET_MAX");}
- }else if(!strcmp(topic,ROOT "cmd/mode")&&(!strcmp(s,"WEBOTS")||!strcmp(s,"MANUAL"))){
-   useWebots=!strcmp(s,"WEBOTS");fresh=false;gate.armAgain();session=0;seq=0;a=b=100;outputs();report("MODE");
+ String action;
+ if(!strcmp(topic,ROOT "cmd/reset"))action="reset";
+ else if(!strcmp(topic,ROOT "cmd/max"))action="max";
+ else if(!strcmp(topic,ROOT "cmd/mode"))action="mode";
+ else return;
+ String value=s, id="";
+ int sep=value.indexOf('|');
+ if(sep>=0){
+   id=value.substring(0,sep);value=value.substring(sep+1);
+   if(id.length()<1||id.length()>40)return;
+   for(unsigned i=0;i<id.length();i++){char c=id[i];if(!((c>='0'&&c<='9')||(c>='a'&&c<='z')||(c>='A'&&c<='Z')||c=='-'))return;}
+   if(id==lastCommandId){report();return;}
  }
+ bool ok=false;
+ const char* event=nullptr;
+ if(action=="reset"&&value=="RESET"){gate.reset();ok=true;event="RESET";}
+ else if(action=="max"){
+   char* tail;long n=strtol(value.c_str(),&tail,10);
+   if(value.length()&&!*tail&&n>=1&&n<=999){gate.maximum=n;ok=true;event="SET_MAX";}
+ }else if(action=="mode"&&(value=="WEBOTS"||value=="MANUAL")){
+   useWebots=value=="WEBOTS";fresh=false;gate.armAgain();session=0;seq=0;a=b=100;ok=true;event="MODE";
+ }
+ if(id.length()){lastCommandId=id;lastCommandAction=action;lastCommandResult=ok?"OK":"REJECTED";}
+ if(ok)outputs();
+ Serial.printf("[CMD] %s %s id=%s %s\n",action.c_str(),value.c_str(),id.c_str(),ok?"OK":"REJECTED");
+ report(event);
 }
 void setup(){
  Serial.begin(115200);boot=String(esp_random(),HEX);
@@ -69,7 +89,14 @@ void loop(){
  if(WiFi.status()!=WL_CONNECTED){if(now-lastWifi>10000){lastWifi=now;WiFi.reconnect();}}
  else if(!mqtt.connected()&&(lastConnect==0||now-lastConnect>3000)){
    lastConnect=now;String id="pg-webots-"+boot;
-   if(mqtt.connect(id.c_str())){mqtt.subscribe(ROOT "distance");mqtt.subscribe(ROOT "cmd/+");gate.armAgain();fresh=false;report();}
+   if(mqtt.connect(id.c_str())){
+     bool sub=mqtt.subscribe(ROOT "distance",0);
+     sub=mqtt.subscribe(ROOT "cmd/reset",1)&&sub;
+     sub=mqtt.subscribe(ROOT "cmd/max",1)&&sub;
+     sub=mqtt.subscribe(ROOT "cmd/mode",1)&&sub;
+     Serial.printf("[MQTT] %s\n",sub?"subscriptions sent":"subscribe failed");
+     if(!sub){mqtt.disconnect();}else{gate.armAgain();fresh=false;report();}
+   }
  }
  if(mqtt.connected())mqtt.loop();
  if(useWebots){if(fresh&&(!mqtt.connected()||millis()-lastFrame>1200)){fresh=false;gate.armAgain();a=b=100;}}
