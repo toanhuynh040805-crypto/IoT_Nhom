@@ -1,4 +1,4 @@
-# People Gate V3 — Nhóm 17, đề tài 52
+# People Gate V3 + 3D — Nhóm 17, đề tài 52
 
 Giữ nguyên 9 linh kiện và 20 dây (diagram.json chỉ khác thuộc tính âm lượng Buzzer từ 0.1 lên 1.0). Không Custom Chip, UART2, WASM hay GPIO mới. Bản gốc và PeopleFlow không đổi. Chỉ chạy một ESP32.
 
@@ -35,3 +35,11 @@ Buzzer mô phỏng ở âm lượng 1.0, giữ nguyên GPIO27 và logic CURRENT 
 
 ## Kiểm thử
 node custom-demo/tests/flow_test.js từ repo; GCC chạy custom-demo/tests/model_test.c; GitHub Actions kiểm tra flow, mô hình, build PlatformIO. Xem acceptance.md. Chưa nghiệm thu V3 trên Wokwi thực tế. Các file C Custom Chip cũ trong chips chỉ tham khảo, không được nạp.
+
+## Mô phỏng không gian 3D
+Dashboard hiện có mô hình phối cảnh 3D chạy bằng Canvas và hình học 3 chiều tự xây dựng, không tải CDN, không cài Unity/Blender/Three.js và không thêm phần cứng. Xoay bằng kéo chuột hoặc thanh Góc xoay, thay đổi góc cao và thu phóng; có nút góc mặc định và nhìn từ trên. Mạch Wokwi, firmware, MQTT và bộ đếm V3 không đổi.
+- AUTO_TEST: tọa độ x/x2, visible/second và mã lượt từ lab/run được nội suy để hiển thị nhân vật; chỉ dùng gói mới cùng boot_id. Khoảng cách và trạng thái lấy từ lab/telemetry. Không tự chạy bộ đếm trong trình duyệt.
+- HC_SR04: chỉ hiển thị vùng cảm biến, số đo và đầu ra; không suy ra vị trí chính xác khi chỉ có hai số đo. Đèn/còi trên 3D phản ánh logic status, không xác nhận âm thanh thực tế.
+- Offline hoặc dữ liệu tọa độ quá cũ: ẩn nhân vật. Mô hình không phải mô phỏng vật lý sóng siêu âm; kích thước và các hình linh kiện chỉ mang tính minh họa.
+- Dừng Wokwi và Node-RED V3 bằng STOP.bat trước khi pull; START.bat tự nạp flow mới. Nếu firmware đã build đúng commit V3, dùng start.ps1 -SkipBuild để chỉ cập nhật Dashboard.
+- Chạy `node custom-demo/tests/flow_test.js` để kiểm tra renderer và dữ liệu mẫu. Kiểm tra trực quan thực tế trong browser/Wokwi sau khi pull.
