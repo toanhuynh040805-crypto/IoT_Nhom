@@ -21,6 +21,7 @@ active=None
 pause=0.0
 last_send=0.0
 last_key=-1
+was_connected=False
 robot.setLabel(0, "PEOPLE GATE | 1 IN  2 OUT  3 FOUR IN  4 NORMAL  5 TURN  X STOP", .02, .02, .055, 0xFFFFFF, 0, "Arial")
 print("Webots bridge: click 3D view and press 1/2/3/4/5; use real-time mode.")
 def enqueue(key):
@@ -35,10 +36,17 @@ try:
         if key!=-1 and key!=last_key:
             if key==ord("X"):
                 queue.clear(); active=None; x=-2; pause=1.0
+                session=secrets.randbelow(2**31-1)+1; seq=0
+                last_send=time.monotonic()
             elif not active and not queue: enqueue(key)
         last_key=key
         dt=step/1000
-        if not client.is_connected():
+        connected=client.is_connected()
+        if connected and not was_connected:
+            session=secrets.randbelow(2**31-1)+1; seq=0
+            last_send=time.monotonic()
+        was_connected=connected
+        if not connected:
             # Do not move while disconnected; abandon an interrupted passage.
             queue.clear(); active=None; x=-2; pause=1.0
         elif pause>0: pause-=dt

@@ -5,6 +5,7 @@ struct Gate {
   enum Phase { CLEAR, FIRST_A, FIRST_B, SECOND_A, SECOND_B, BLOCKED };
   Phase phase=BLOCKED;
   uint32_t started=0;
+  bool firstCleared=false;
   int in=0,out=0,maximum=3;
   int current() const {return in-out;}
   void armAgain(){phase=BLOCKED;}
@@ -16,11 +17,15 @@ struct Gate {
       case BLOCKED: if(!a&&!b)phase=CLEAR;break;
       case CLEAR:
         if(a&&b)phase=BLOCKED;
-        else if(a){phase=FIRST_A;started=now;}
-        else if(b){phase=FIRST_B;started=now;}
+        else if(a){phase=FIRST_A;started=now;firstCleared=false;}
+        else if(b){phase=FIRST_B;started=now;firstCleared=false;}
         break;
-      case FIRST_A: if(b)phase=SECOND_B;break;
-      case FIRST_B: if(a)phase=SECOND_A;break;
+      case FIRST_A:
+        if(firstCleared&&a){phase=BLOCKED;break;}
+        if(b)phase=SECOND_B;else if(!a)firstCleared=true;break;
+      case FIRST_B:
+        if(firstCleared&&b){phase=BLOCKED;break;}
+        if(a)phase=SECOND_A;else if(!b)firstCleared=true;break;
       case SECOND_B:
         if(a&&!b){phase=BLOCKED;break;}
         if(!a&&!b){phase=CLEAR;++in;return 1;}break;

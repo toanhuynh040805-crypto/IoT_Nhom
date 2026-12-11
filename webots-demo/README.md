@@ -16,7 +16,7 @@ Yêu cầu Webots R2025a hoặc bản tương thích, Python 3 tương thích We
 3. Trong PowerShell riêng chạy: powershell -ExecutionPolicy Bypass -File .\start-node-red.ps1 . Mở http://127.0.0.1:12880/people-gate .
 4. Mở riêng thư mục webots-demo bằng VS Code; PlatformIO: Build; F1 > Wokwi: Start Simulator. Đợi ESP32 ONLINE. Nếu gateway không kết nối local, kiểm tra license/gateway và broker. Không dùng broker public.
 5. Mở webots/worlds/people_gate.wbt trong Webots. Chạy Real-time (không Fast), click 3D view; mặc định ESP32 ở WEBOTS. Chờ hai vùng trống rồi demo.
-6. Phím 1: 1 lượt vào; 2: 1 lượt ra; 3: 4 lượt vào; 4: 4 vào 2 ra; 5: quay đầu trước B; X: hủy chuyển động (không rollback lượt đã đếm). Lượt chạy nối tiếp; không nhận phím scenario mới khi đang chạy. Tốc độ cố định 0.35m/s để tránh bỏ mẫu. Nếu mô phỏng pause >1.2 giây, ESP32 hủy lượt đang dở.
+6. Phím 1: 1 lượt vào; 2: 1 lượt ra; 3: 4 lượt vào; 4: 4 vào 2 ra; 5: quay đầu trước B; X: hủy chuyển động, đổi session MQTT để ESP32 hủy lượt đang dở (không rollback lượt đã đếm). Lượt chạy nối tiếp; không nhận phím scenario mới khi đang chạy. Tốc độ cố định 0.35m/s để tránh bỏ mẫu. Nếu mô phỏng pause >1.2 giây, ESP32 hủy lượt đang dở.
 7. Dashboard: chọn MANUAL để đọc trực tiếp hai HC-SR04 Wokwi; dùng RESET khi hai vùng trống trước mỗi kịch bản. Chuyển nguồn không reset tổng, nhưng phải chờ hai vùng trống. Lệnh gửi không đồng nghĩa xác nhận; xem status/event ESP32.
 8. Dừng Webots, Wokwi và Ctrl+C terminal Node-RED riêng. Không dừng broker đang dùng chung. Dữ liệu lịch sử tối đa 200 bản ghi, lưu context theo chu kỳ Node-RED; mất điện có thể mất phần chưa flush.
 
@@ -31,7 +31,7 @@ Tất cả dưới nhom17/webots/. Firmware kiểm tra mẫu, sequence, timeout 
 Từ webots-demo: g++ -std=c++11 tests/gate_test.cpp -o gate_test && ./gate_test (GCC).
 - Reset, MAX3; phím 1 -> 1/0/1; phím 2 -> 1/1/0.
 - Reset, phím 3 -> 4/0/4; LED đỏ và buzzer bật; phím 2 -> 4/1/3, tắt cảnh báo.
-- Reset, phím 4 -> 4/2/2. Phím 5 không đếm.
+- Reset, phím 4 -> 4/2/2. Phím 5 không đếm; chờ FSM CLEAR sau timeout trước lượt tiếp theo. Hai cảm biến không thể xác định mọi trường hợp quay đầu/người sát nhau nếu tạo cùng chuỗi tín hiệu.
 - Pause/mất MQTT giữa lượt -> hủy lượt dở, phải đợi clear. Hai vùng bật đồng thời -> bỏ lượt. OUT khi CURRENT=0 -> không âm.
 - Thử mode MANUAL với slider A rồi B rồi clear, ngược lại. Không chạy Fast mode.
 - V3 vẫn dùng cổng 11880 và nhom17/people/#; bản mới không publish vào đó.
