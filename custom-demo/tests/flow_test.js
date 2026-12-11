@@ -26,3 +26,26 @@ st({topic:'lab/run',payload:run},ctx);st({topic:'lab/run',payload:run},ctx);asse
 st({topic:'lab/telemetry',payload:{...t,ready:false}},ctx);assert.equal(co({payload:'IN'},ctx),null);
 st({topic:'lab/telemetry',payload:{...t,source:'AUTO_TEST'}},ctx);assert.equal(co({payload:'RESET'},ctx),null);assert.ok(co({payload:'STOP'},ctx).payload.endsWith('|STOP'));
 console.log('PASS: original diagram, flow wiring, offline/retained guards, command/ACK, deduplication, CSV, busy/ready guards.');
+
+
+const ui=flow.find(n=>n.id==='pg-ui').format;
+const docker=JSON.parse(fs.readFileSync(path.join(root,'node-red','flow.docker.json'))).find(n=>n.id==='pg-ui').format;
+assert.equal(ui,docker,'same 3D UI in local and Docker');
+const script=ui.match(/<script>([\s\S]*?)<\/script>/)[1];
+const component=new Function(script.replace('export default','return'))();
+assert.equal(typeof component.methods.pg3Start,'function');
+const src=ui.split('// PG3_RENDERER_BEGIN')[1].split('// PG3_RENDERER_END')[0];
+const {pg3Pose,pg3Project,pg3Draw}=new Function(src+'\nreturn {pg3Pose,pg3Project,pg3Draw}')();
+const data={online:true,now:2000,telemetry:{...t,source:'AUTO_TEST'},run:{boot_id:'boot1',run_id:'r1',state:'RUNNING',received_at:1800,x:-40,x2:40,visible:true,second:true}};
+let pose=pg3Pose(data);assert.equal(pose.people.length,2);assert.equal(pose.people[0].x,-40*.035);assert.equal(pose.people[1].x,40*.035);
+assert.deepEqual(pg3Pose({...data,online:false}).people,[null,null]);
+assert.deepEqual(pg3Pose({...data,now:5000}).people,[null,null]);
+assert.deepEqual(pg3Pose({...data,run:{...data.run,boot_id:'old'}}).people,[null,null]);
+assert.deepEqual(pg3Pose({...data,telemetry:{...t,source:'HC_SR04'}}).people,[null,null]);
+assert.deepEqual(pg3Pose({...data,run:{...data.run,state:'COMPLETED'}}).people,[null,null]);
+assert.equal(pg3Pose({...data,run:{...data.run,x:NaN}}).people[0],null);
+const point=pg3Project(1,1,1,900,500,-.4,.6,1);assert.ok(Object.values(point).every(Number.isFinite));
+const mock={createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})};
+let fills=0;for(const k of ['clearRect','fillRect','beginPath','arc','moveTo','lineTo','closePath','stroke','strokeText','fillText'])mock[k]=()=>{};mock.fill=()=>fills++;
+pg3Draw(mock,900,500,pose,[{visible:true,x:-1.4,z:0,dir:1,moving:true},{visible:true,x:1.4,z:.28,dir:-1,moving:true}],{yaw:-28,pitch:35,zoom:100},2000);assert.ok(fills>100,'3D mesh drawing');
+console.log('PASS: 3D renderer syntax, perspective, stale/offline guards, both local and Docker flow, mocked canvas draw.');

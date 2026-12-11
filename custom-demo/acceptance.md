@@ -13,3 +13,7 @@
 | T10 | CSV | Lịch sử thật | Chưa chạy |
 | T11 | Tắt Wokwi | Offline sau 15s | Chưa chạy |
 | T12 | Restart Node-RED | Lịch sử đã flush còn | Chưa chạy |
+
+| T13 | Mô hình 3D, AUTO_TEST | Nhân vật theo run MQTT, vùng A/B theo telemetry | Chưa chạy browser |
+| T14 | Thủ công / offline | Không suy đoán tọa độ người; offline ẩn nhân vật | Chưa chạy browser |
+| T15 | Xoay / zoom / góc cao | Thay đổi camera, không thay đổi bộ đếm | Chưa chạy browser |
