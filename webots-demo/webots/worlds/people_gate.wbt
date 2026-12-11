@@ -1,20 +1,27 @@
 #VRML_SIM R2025a utf8
 WorldInfo { basicTimeStep 32 coordinateSystem "ENU" }
-Viewpoint { orientation 0.44 0.76 0.48 1.55 position 4 -5 4.3 }
+Viewpoint {
+  orientation -0.44859072 0.44859072 0.77300241 1.82547094
+  position 0 -4 7.6
+  fieldOfView 0.95
+}
 Background { skyColor [ 0.75 0.84 0.92 ] }
 DirectionalLight { direction -1 1 -2 intensity 2 }
 Solid {
+  name "floor"
   translation 0 0 -0.06
   children [ Shape { appearance PBRAppearance { baseColor 0.27 0.33 0.39 roughness 0.9 } geometry Box { size 6 3 0.12 } } ]
   boundingObject Box { size 6 3 0.12 }
 }
 # Single lane runs along X. Sensors A/B on one side, looking +Y.
 Solid {
+  name "near wall"
   translation 0 -0.9 1
-  children [ Shape { appearance PBRAppearance { baseColor 0.3 0.38 0.48 roughness 0.8 } geometry Box { size 5 0.12 2 } } ]
+  children [ Shape { appearance PBRAppearance { baseColor 0.3 0.38 0.48 transparency 0.72 roughness 0.8 } geometry Box { size 5 0.12 2 } } ]
   boundingObject Box { size 5 0.12 2 }
 }
 Solid {
+  name "far wall"
   translation 0 0.9 1
   children [ Shape { appearance PBRAppearance { baseColor 0.4 0.5 0.6 transparency 0.55 roughness 0.8 } geometry Box { size 5 0.1 2 } } ]
   boundingObject Box { size 5 0.1 2 }
@@ -33,6 +40,7 @@ DEF PERSON Solid {
  boundingObject Pose { translation 0 0 1.18 children [ Box { size 0.30 0.34 0.58 } ] }
 }
 Robot {
+ name "gate sensor controller"
  supervisor TRUE
  controller "gate_bridge"
  children [

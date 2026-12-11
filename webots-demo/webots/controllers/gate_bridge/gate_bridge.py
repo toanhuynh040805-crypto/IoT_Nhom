@@ -22,7 +22,7 @@ pause=0.0
 last_send=0.0
 last_key=-1
 was_connected=False
-robot.setLabel(0, "PEOPLE GATE | 1 IN  2 OUT  3 FOUR IN  4 NORMAL  5 TURN  X STOP", .02, .02, .055, 0xFFFFFF, 0, "Arial")
+robot.setLabel(0, "PEOPLE GATE | 1 IN  2 OUT  3 FOUR IN  4 NORMAL  5 TURN  X STOP", .02, .02, .055, 0x19324D, 0, "Arial")
 print("Webots bridge: click 3D view and press 1/2/3/4/5; use real-time mode.")
 def enqueue(key):
     if key==ord("1"): queue.extend(["IN"])
@@ -67,6 +67,6 @@ try:
         if client.is_connected() and now-last_send>=.10:
             seq+=1; last_send=now
             client.publish(ROOT+"distance", f"{session} {seq} {a.getValue():.2f} {b.getValue():.2f}", qos=0, retain=False)
-        robot.setLabel(1, f"A {a.getValue():.1f} cm | B {b.getValue():.1f} cm | MQTT {'ONLINE' if client.is_connected() else 'OFFLINE'} | {active or 'IDLE'}", .02,.09,.045,0xFFFFFF,0,"Arial")
+        robot.setLabel(1, f"A {a.getValue():.1f} cm | B {b.getValue():.1f} cm | MQTT {'ONLINE' if client.is_connected() else 'OFFLINE'} | {active or 'IDLE'}", .02,.09,.045,0x19324D,0,"Arial")
 finally:
     client.disconnect();client.loop_stop()
