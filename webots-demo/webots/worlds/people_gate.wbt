@@ -1,0 +1,56 @@
+#VRML_SIM R2025a utf8
+WorldInfo { basicTimeStep 32 coordinateSystem "ENU" }
+Viewpoint { orientation 0.44 0.76 0.48 1.55 position 4 -5 4.3 }
+Background { skyColor [ 0.75 0.84 0.92 ] }
+DirectionalLight { direction -1 1 -2 intensity 2 }
+Solid {
+  translation 0 0 -0.06
+  children [ Shape { appearance PBRAppearance { baseColor 0.27 0.33 0.39 roughness 0.9 } geometry Box { size 6 3 0.12 } } ]
+  boundingObject Box { size 6 3 0.12 }
+}
+# Single lane runs along X. Sensors A/B on one side, looking +Y.
+Solid {
+  translation 0 -0.9 1
+  children [ Shape { appearance PBRAppearance { baseColor 0.3 0.38 0.48 roughness 0.8 } geometry Box { size 5 0.12 2 } } ]
+  boundingObject Box { size 5 0.12 2 }
+}
+Solid {
+  translation 0 0.9 1
+  children [ Shape { appearance PBRAppearance { baseColor 0.4 0.5 0.6 transparency 0.55 roughness 0.8 } geometry Box { size 5 0.1 2 } } ]
+  boundingObject Box { size 5 0.1 2 }
+}
+Pose { translation -0.2 0 0.005 children [ Shape { appearance PBRAppearance { baseColor 0.12 0.65 0.9 } geometry Box { size 0.06 1.7 0.01 } } ] }
+Pose { translation 0.2 0 0.005 children [ Shape { appearance PBRAppearance { baseColor 0.95 0.59 0.12 } geometry Box { size 0.06 1.7 0.01 } } ] }
+DEF PERSON Solid {
+ translation -2 -0.22 0
+ name "visitor"
+ children [
+  Pose { translation 0 0 1.18 children [ Shape { appearance PBRAppearance { baseColor 0.1 0.55 0.75 roughness 0.7 } geometry Box { size 0.30 0.34 0.58 } } ] }
+  Pose { translation 0 0 1.64 children [ Shape { appearance PBRAppearance { baseColor 0.8 0.57 0.4 } geometry Sphere { radius 0.14 } } ] }
+  Pose { translation 0 0.09 0.47 children [ Shape { appearance PBRAppearance { baseColor 0.08 0.12 0.19 } geometry Box { size 0.17 0.14 0.9 } } ] }
+  Pose { translation 0 -0.09 0.47 children [ Shape { appearance PBRAppearance { baseColor 0.08 0.12 0.19 } geometry Box { size 0.17 0.14 0.9 } } ] }
+ ]
+ boundingObject Pose { translation 0 0 1.18 children [ Box { size 0.30 0.34 0.58 } ] }
+}
+Robot {
+ supervisor TRUE
+ controller "gate_bridge"
+ children [
+  DistanceSensor {
+   translation -0.2 -0.68 1.15
+   rotation 0 0 1 1.5707963
+   name "A"
+   type "generic"
+   lookupTable [ 0 0 0, 1 100 0 ]
+   children [ Shape { appearance PBRAppearance { baseColor 0.12 0.65 0.9 } geometry Box { size 0.06 0.12 0.08 } } ]
+  }
+  DistanceSensor {
+   translation 0.2 -0.68 1.15
+   rotation 0 0 1 1.5707963
+   name "B"
+   type "generic"
+   lookupTable [ 0 0 0, 1 100 0 ]
+   children [ Shape { appearance PBRAppearance { baseColor 0.95 0.59 0.12 } geometry Box { size 0.06 0.12 0.08 } } ]
+  }
+ ]
+}
