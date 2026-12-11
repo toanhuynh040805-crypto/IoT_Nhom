@@ -49,3 +49,8 @@ FlowFuse Dashboard dùng prefix `/people-lab`. API health và CSV được đặ
 
 ### Widget 3D độc lập
 FlowFuse Dashboard phân tích một `export default` duy nhất cho Vue ui-template. Tất cả hàm 3D nằm trong methods của pg-3d, sử dụng mounted/unmounted. Bảng điều khiển, lịch sử và CSV giữ ở pg-ui riêng; mô hình lỗi không làm mất bảng điều khiển. Sau pull, khởi động lại Node-RED và Ctrl+F5.
+
+### Âm thanh và số thứ tự khách 3D
+- Bấm Bật âm thanh nếu trình duyệt chưa cho phát; lần thao tác đầu tiên trên Dashboard cũng thử kích hoạt âm thanh. Còi Web Audio 1 kHz chỉ kêu khi telemetry mới xác nhận CURRENT > MAX. Tắt khi về ngưỡng, offline, tắt âm thanh hoặc tab bị ẩn; có thể bật lại khi cần. Còi GPIO27 độc lập, không thay đổi.
+- Firmware bổ sung pass_index, direction, entry_no và entry_confirmed cho lab/run. Nhãn Khách #n dùng số lượt vào kế tiếp tính từ totalIn đầu mỗi lượt, đổi xanh sau khi ESP32 thực sự tăng totalIn. Không gán định danh cá nhân; lượt ra hoặc ca không xác định hướng không suy diễn số khách. RESET đặt lại thứ tự. Không đổi logic đếm.
+- Bản này cần build lại ESP32 (START.bat hoặc start.ps1, không dùng -SkipBuild). Không cần thêm thiết bị/thư viện.

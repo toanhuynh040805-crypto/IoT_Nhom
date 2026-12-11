@@ -21,3 +21,5 @@
 | T16 | HTTP API ngoài prefix Dashboard | GET /people-gate-api/health trả JSON; GET /people-gate-api/export.csv trả CSV | Đã kiểm tra cấu hình, chờ chạy Windows |
 
 | T17 | FlowFuse widget 3D độc lập | Một export default, methods riêng, dashboard V3 không phụ thuộc renderer | Đã kiểm tra logic; chưa nghiệm thu trình duyệt |
+
+| T18 | OVER_4 từ 0, MAX3, bật âm thanh | Khách #1–#4, xác nhận sau khi đếm; còi Dashboard kêu khi 4, tắt khi về 3 | Kiểm tra logic, chờ chạy Wokwi/browser |
