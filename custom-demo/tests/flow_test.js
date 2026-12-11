@@ -74,3 +74,19 @@ for(const file of ['flow.json','flow.docker.json']){
 }
 assert.ok(fs.readFileSync(path.join(root,'start.ps1'),'utf8').includes('http://127.0.0.1:11880/people-gate-api/health'));
 console.log('PASS: isolated HTTP API paths, matching launcher and CSV links, JSON and CSV responses.');
+
+assert.equal(isolated.pg3ShouldAlarm(true,3,3),false);
+assert.equal(isolated.pg3ShouldAlarm(true,4,3),true);
+assert.equal(isolated.pg3ShouldAlarm(false,4,3),false);
+assert.equal(isolated.pg3ShouldAlarm(true,2,3),false);
+for(let i=1;i<=4;i++){
+  const pending={...data,run:{...data.run,direction:1,entry_no:i,entry_confirmed:false}};
+  const confirmed={...pending,run:{...pending.run,entry_confirmed:true}};
+  assert.equal(isolated.pg3Pose(pending).people[0].text,'Khách #'+i+' · chờ');
+  assert.equal(isolated.pg3Pose(confirmed).people[0].text,'Khách #'+i);
+  assert.equal(isolated.pg3Pose(confirmed).people[0].confirmed,true);
+}
+assert.equal(isolated.pg3EntryLabel({direction:-1},0).text,'Khách ra');
+assert.equal(isolated.pg3EntryLabel({direction:0},0).confirmed,false);
+assert.ok(ui.includes('AudioContext')&&ui.includes('frequency.value=1000'));
+console.log('PASS: alarm threshold, offline guard, sequential entry labels and confirmation.');

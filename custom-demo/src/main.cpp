@@ -151,6 +151,7 @@ void publishEvent(const char* eventName) {
  unsigned long lastTelemetry=0;
  String runId="", scenario="", runState="IDLE";
  sample_t demoSample = {};
+ int samplePass=-1, sampleBeforeIn=0;
  String bootId="";
  int beforeIn=0,beforeOut=0,beforeCurrent=0,beforeMax=3;
  int expectedIn=0,expectedOut=0;
@@ -178,6 +179,10 @@ void publishEvent(const char* eventName) {
      ",\"x\":"+String(demoSample.x)+",\"x2\":"+String(demoSample.x2)+
      ",\"visible\":"+String(activeRun()&&demoSample.visible?"true":"false")+
      ",\"second\":"+String(activeRun()&&demoSample.second?"true":"false")+
+     ",\"pass_index\":"+String(activeRun()?demoSample.pass_index:-1)+
+     ",\"direction\":"+String(activeRun()?demoSample.direction:0)+
+     ",\"entry_no\":"+String(activeRun()&&demoSample.direction==1&&demoSample.pass_index>=0?sampleBeforeIn+1:0)+
+     ",\"entry_confirmed\":"+String(activeRun()&&demoSample.direction==1&&demoSample.pass_index>=0&&totalIn>sampleBeforeIn?"true":"false")+
      ",\"expected_in\":"+String(expectedIn)+
      ",\"expected_out\":"+String(expectedOut)+",\"verdict\":\""+verdict+"\"}";
    mqtt.publish(TOPIC_RUN_STATUS,p.c_str(),true);
@@ -244,6 +249,7 @@ void publishEvent(const char* eventName) {
    runId=id;scenario=name;beforeIn=totalIn;beforeOut=totalOut;beforeCurrent=currentPeople;beforeMax=maxPeople;
    expectedIn=ei;expectedOut=eo;scored=score;runState="RUNNING";runChanged=millis();
    demoSample=sample(scenario.c_str(),0);
+   samplePass=demoSample.pass_index; sampleBeforeIn=totalIn;
    Serial.println("[SOURCE] SOFTWARE TEST - NO EXTRA HARDWARE");
    publishRun();ack(id,true,"STARTED");
  }
@@ -407,6 +413,7 @@ void loop() {
   float distanceA, distanceB;
   if (automatic) {
     demoSample = sample(scenario.c_str(), (uint32_t)(millis()-runChanged));
+    if(demoSample.pass_index!=samplePass){samplePass=demoSample.pass_index;sampleBeforeIn=totalIn;}
     distanceA = demoSample.a; distanceB = demoSample.b;
     delay(60);
   } else {

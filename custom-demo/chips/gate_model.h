@@ -5,16 +5,17 @@
 #include <string.h>
 // Positions in normalized corridor coordinates, not physical centimetres.
 // One pass 4 seconds. Sensors at x=-40,+40; active within 17 units.
-typedef struct { int x, x2, a, b; bool visible, second, done; } sample_t;
+typedef struct { int x, x2, a, b; bool visible, second, done; int pass_index, direction; } sample_t;
 static int abs_i(int x){return x<0?-x:x;}
 static int pass_x(uint32_t ms,bool out){int x=-100+(int)(ms*200/3600);if(x>100)x=100;return out?-x:x;}
 static sample_t sample(const char* scenario,uint32_t ms){
- sample_t s={0}; s.x=-100; s.x2=100; s.a=100; s.b=100; s.visible=true;
+ sample_t s={0}; s.x=-100; s.x2=100; s.a=100; s.b=100; s.visible=true; s.pass_index=-1; s.direction=0;
  if(!strcmp(scenario,"NORMAL_6")||!strcmp(scenario,"OVER_4")||!strcmp(scenario,"IN")||!strcmp(scenario,"OUT")){
    int n=!strcmp(scenario,"NORMAL_6")?6:!strcmp(scenario,"OVER_4")?4:1;
    uint32_t k=ms/4400, t=ms%4400;
    if(k>=(uint32_t)n){s.done=true;s.visible=false;return s;}
    bool out=!strcmp(scenario,"OUT")||(!strcmp(scenario,"NORMAL_6")&&k>=4);
+   s.pass_index=(int)k; s.direction=out?-1:1;
    s.x=pass_x(t,out);
  }else if(!strcmp(scenario,"TURN")){
    if(ms<1300)s.x=-100+(int)(ms*60/1300);
