@@ -47,3 +47,6 @@ Không gian cutaway có sàn lát, khung cửa, quầy cafe, bàn ghế, cây, b
 
 ## Reset và xác nhận lệnh
 Dashboard gửi QoS1 không retained, payload id|value. Firmware đăng ký từng topic cmd/reset, cmd/max, cmd/mode, ghi [CMD] trong Serial Monitor và phản hồi cmd_id/cmd_action/cmd_result trong status. Dashboard chỉ báo thành công khi nhận xác nhận đúng mã. Reset giữ MAX và lịch sử; dừng Webots bằng X trước khi Reset. Sau cập nhật này phải build lại Wokwi, khởi động lại Node-RED và Ctrl+F5 trình duyệt.
+
+## Âm thanh cảnh báo Dashboard
+Bấm "Bật âm thanh cảnh báo" một lần sau khi mở/tải lại Dashboard để trình duyệt cho phép Web Audio. Còi 1 kHz phát khi ESP32 online và CURRENT > MAX, tự tắt khi CURRENT <= MAX, khi mất kết nối hoặc nhấn tắt âm thanh. Audio watchdog ngừng còi nếu không có lần làm mới trạng thái trong khoảng 2.8 giây. Buzzer GPIO27 Wokwi hoạt động độc lập; không thêm linh kiện. Âm thanh có thể bị hệ điều hành/trình duyệt hạn chế khi chạy nền. Chỉ cần khởi động lại Node-RED và Ctrl+F5 nếu đã build firmware của bản sửa Reset trước đó.
