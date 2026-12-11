@@ -46,3 +46,6 @@ Dashboard hiện có mô hình phối cảnh 3D chạy bằng Canvas và hình h
 
 ### Khắc phục xung đột đường dẫn HTTP
 FlowFuse Dashboard dùng prefix `/people-lab`. API health và CSV được đặt ở prefix riêng `/people-gate-api` để tránh router Dashboard trả HTML thay JSON/CSV. Sau khi pull, dừng và khởi động Node-RED để nạp flow mới. Dashboard vẫn ở `/people-lab/van-hanh`; không xóa `.runtime` hoặc lịch sử. Nếu Git còn merge, hoàn tất merge commit trước khi pull tiếp.
+
+### Widget 3D độc lập
+FlowFuse Dashboard phân tích một `export default` duy nhất cho Vue ui-template. Tất cả hàm 3D nằm trong methods của pg-3d, sử dụng mounted/unmounted. Bảng điều khiển, lịch sử và CSV giữ ở pg-ui riêng; mô hình lỗi không làm mất bảng điều khiển. Sau pull, khởi động lại Node-RED và Ctrl+F5.

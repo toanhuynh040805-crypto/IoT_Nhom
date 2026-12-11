@@ -19,3 +19,5 @@
 | T15 | Xoay / zoom / góc cao | Thay đổi camera, không thay đổi bộ đếm | Chưa chạy browser |
 
 | T16 | HTTP API ngoài prefix Dashboard | GET /people-gate-api/health trả JSON; GET /people-gate-api/export.csv trả CSV | Đã kiểm tra cấu hình, chờ chạy Windows |
+
+| T17 | FlowFuse widget 3D độc lập | Một export default, methods riêng, dashboard V3 không phụ thuộc renderer | Đã kiểm tra logic; chưa nghiệm thu trình duyệt |
