@@ -17,3 +17,5 @@
 | T13 | Mô hình 3D, AUTO_TEST | Nhân vật theo run MQTT, vùng A/B theo telemetry | Chưa chạy browser |
 | T14 | Thủ công / offline | Không suy đoán tọa độ người; offline ẩn nhân vật | Chưa chạy browser |
 | T15 | Xoay / zoom / góc cao | Thay đổi camera, không thay đổi bộ đếm | Chưa chạy browser |
+
+| T16 | HTTP API ngoài prefix Dashboard | GET /people-gate-api/health trả JSON; GET /people-gate-api/export.csv trả CSV | Đã kiểm tra cấu hình, chờ chạy Windows |

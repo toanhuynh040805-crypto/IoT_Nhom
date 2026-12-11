@@ -13,8 +13,8 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1
 Hoặc double click START.bat. Script build ESP32, cài riêng Node-RED/Dashboard 2.0 vào .runtime lần đầu, dùng broker 1883 đang chạy hoặc khởi động Mosquitto, tự nạp flow cổng 11880, kiểm tra HTTP health, mở VS Code và Dashboard. Không sửa ~/.node-red, không import. Bấm F1 → Wokwi: Start Simulator trong custom-demo. Wokwi cần license/gateway phù hợp và kết nối broker local. Không tự bấm extension.
 - Dashboard http://127.0.0.1:11880/people-lab/van-hanh
 - Editor http://127.0.0.1:11880/
-- Health http://127.0.0.1:11880/people-lab/health
-- CSV http://127.0.0.1:11880/people-lab/export.csv
+- Health http://127.0.0.1:11880/people-gate-api/health
+- CSV http://127.0.0.1:11880/people-gate-api/export.csv
 
 Dừng Wokwi, chạy STOP.bat để dừng Node-RED riêng. Broker giữ lại cho chương trình khác. Nếu 11880 bận, báo lỗi, không kill process khác. Log trong .runtime/node-red.log, node-red-error.log, mqtt.log, mqtt-error.log. Không xóa .runtime nếu muốn giữ lịch sử. Nếu muốn chạy lại không build, start.ps1 -SkipBuild. Flow cũ cổng 1880 không cần xóa; V3 độc lập.
 
@@ -43,3 +43,6 @@ Dashboard hiện có mô hình phối cảnh 3D chạy bằng Canvas và hình h
 - Offline hoặc dữ liệu tọa độ quá cũ: ẩn nhân vật. Mô hình không phải mô phỏng vật lý sóng siêu âm; kích thước và các hình linh kiện chỉ mang tính minh họa.
 - Dừng Wokwi và Node-RED V3 bằng STOP.bat trước khi pull; START.bat tự nạp flow mới. Nếu firmware đã build đúng commit V3, dùng start.ps1 -SkipBuild để chỉ cập nhật Dashboard.
 - Chạy `node custom-demo/tests/flow_test.js` để kiểm tra renderer và dữ liệu mẫu. Kiểm tra trực quan thực tế trong browser/Wokwi sau khi pull.
+
+### Khắc phục xung đột đường dẫn HTTP
+FlowFuse Dashboard dùng prefix `/people-lab`. API health và CSV được đặt ở prefix riêng `/people-gate-api` để tránh router Dashboard trả HTML thay JSON/CSV. Sau khi pull, dừng và khởi động Node-RED để nạp flow mới. Dashboard vẫn ở `/people-lab/van-hanh`; không xóa `.runtime` hoặc lịch sử. Nếu Git còn merge, hoàn tất merge commit trước khi pull tiếp.

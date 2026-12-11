@@ -49,3 +49,21 @@ const mock={createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:(
 let fills=0;for(const k of ['clearRect','fillRect','beginPath','arc','moveTo','lineTo','closePath','stroke','strokeText','fillText'])mock[k]=()=>{};mock.fill=()=>fills++;
 pg3Draw(mock,900,500,pose,[{visible:true,x:-1.4,z:0,dir:1,moving:true},{visible:true,x:1.4,z:.28,dir:-1,moving:true}],{yaw:-28,pitch:35,zoom:100},2000);assert.ok(fills>100,'3D mesh drawing');
 console.log('PASS: 3D renderer syntax, perspective, stale/offline guards, both local and Docker flow, mocked canvas draw.');
+
+for(const file of ['flow.json','flow.docker.json']){
+  const nodes=JSON.parse(fs.readFileSync(path.join(root,'node-red',file)));
+  const prefix=nodes.find(n=>n.type==='ui-base').path;
+  const health=nodes.find(n=>n.id==='pgHealthIn');
+  const csvRoute=nodes.find(n=>n.id==='pgCsvIn');
+  assert.equal(health.url,'/people-gate-api/health');
+  assert.equal(csvRoute.url,'/people-gate-api/export.csv');
+  assert.ok(!nodes.filter(n=>n.type==='http in').some(n=>n.url===prefix||n.url.startsWith(prefix+'/')),'API must not be inside Dashboard router');
+  assert.ok(nodes.find(n=>n.id==='pg-ui').format.includes('href="'+csvRoute.url+'"'));
+  const h=new Function('msg','flow',nodes.find(n=>n.id==='pg-health').func)({},ctx);
+  assert.equal(h.payload.app,'people-gate-v3');
+  assert.equal(h.headers['Content-Type'],'application/json');
+  const c=new Function('msg','flow',nodes.find(n=>n.id==='pg-csv').func)({},ctx);
+  assert.ok(c.headers['Content-Type'].startsWith('text/csv'));
+}
+assert.ok(fs.readFileSync(path.join(root,'start.ps1'),'utf8').includes('http://127.0.0.1:11880/people-gate-api/health'));
+console.log('PASS: isolated HTTP API paths, matching launcher and CSV links, JSON and CSV responses.');

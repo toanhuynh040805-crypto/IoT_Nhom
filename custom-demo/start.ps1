@@ -52,11 +52,17 @@ Set-Content (Join-Path $runtime 'node-red.pid') $proc.Id
 $health=$null
 for($i=0;$i -lt 60;$i++){
     $proc.Refresh();if($proc.HasExited){break}
-    try {$health=Invoke-RestMethod 'http://127.0.0.1:11880/people-lab/health' -TimeoutSec 2}catch{$health=$null}
+    try {$health=Invoke-RestMethod 'http://127.0.0.1:11880/people-gate-api/health' -TimeoutSec 2}catch{$health=$null}
     if($health -and $health.app -eq 'people-gate-v3'){break}
     Start-Sleep -Milliseconds 500
 }
-if (!$health -or $health.app -ne 'people-gate-v3'){throw 'Node-RED not ready. Check .runtime\node-red.log and node-red-error.log. Run STOP.bat before retry.'}
+if (!$health -or $health.app -ne 'people-gate-v3'){
+    Write-Host 'Health check failed: expected JSON from /people-gate-api/health.' -ForegroundColor Red
+    if ($health -is [string]) {Write-Host 'Received a text/HTML response instead of People Gate JSON.' -ForegroundColor Yellow}
+    Get-Content (Join-Path $runtime 'node-red.log') -Tail 12 -ErrorAction SilentlyContinue
+    Get-Content (Join-Path $runtime 'node-red-error.log') -Tail 12 -ErrorAction SilentlyContinue
+    throw 'Node-RED API not ready. Run STOP.bat before retry.'
+}
 Write-Host 'Dashboard: http://127.0.0.1:11880/people-lab/van-hanh' -ForegroundColor Green
 Write-Host 'Node-RED editor: http://127.0.0.1:11880/' -ForegroundColor Green
 Write-Host 'In VS Code: F1 > Wokwi: Start Simulator.' -ForegroundColor Yellow
