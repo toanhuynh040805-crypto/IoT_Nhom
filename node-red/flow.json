@@ -1,634 +1,168 @@
 [
   {
-    "id": "tab1",
+    "id": "pgw",
     "type": "tab",
-    "label": "Nhom17 People Counter",
-    "disabled": false,
-    "info": "De tai 52 - MQTT middleware + Dashboard 2.0 + Result API"
+    "label": "People Gate Webots",
+    "disabled": false
   },
   {
-    "id": "broker1",
+    "id": "pgbroker",
     "type": "mqtt-broker",
-    "name": "Mosquitto Local",
+    "name": "Local Mosquitto",
     "broker": "127.0.0.1",
     "port": "1883",
-    "clientid": "",
+    "clientid": "pg-webots-nodered",
     "autoConnect": true,
     "usetls": false,
     "protocolVersion": "4",
-    "keepalive": "60",
-    "cleansession": true,
-    "autoUnsubscribe": true,
-    "birthTopic": "",
-    "birthQos": "0",
-    "birthPayload": "",
-    "birthMsg": {},
-    "closeTopic": "",
-    "closeQos": "0",
-    "closePayload": "",
-    "closeMsg": {},
-    "willTopic": "",
-    "willQos": "0",
-    "willPayload": "",
-    "willMsg": {}
+    "keepalive": "30",
+    "cleansession": true
   },
   {
-    "id": "statusIn",
+    "id": "pgin",
     "type": "mqtt in",
-    "z": "tab1",
-    "name": "People Status",
-    "topic": "nhom17/people/status",
+    "z": "pgw",
+    "name": "ESP32 status and events",
+    "topic": "nhom17/webots/+",
     "qos": "0",
-    "datatype": "utf8",
-    "broker": "broker1",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 120,
+    "datatype": "auto-detect",
+    "broker": "pgbroker",
+    "x": 170,
     "y": 100,
     "wires": [
       [
-        "jsonStatus"
+        "pgstore"
       ]
     ]
   },
   {
-    "id": "jsonStatus",
-    "type": "json",
-    "z": "tab1",
-    "name": "JSON Status",
-    "property": "payload",
-    "action": "",
-    "pretty": false,
-    "x": 310,
-    "y": 100,
-    "wires": [
-      [
-        "splitStatus",
-        "debugStatus",
-        "cacheResultStatus"
-      ]
-    ]
-  },
-  {
-    "id": "splitStatus",
+    "id": "pgstore",
     "type": "function",
-    "z": "tab1",
-    "name": "Split Dashboard Data",
-    "func": "let p = msg.payload || {};\nif (typeof p === 'string') {\n  try { p = JSON.parse(p); } catch (e) { node.warn('Status JSON invalid'); return null; }\n}\nconst current = Number(p.current || 0);\nconst max = Number(p.max || 0);\nconst raw = String(p.status || '').toUpperCase();\n\nlet state = 'AVAILABLE';\nif (raw === 'OVER_LIMIT' || (max > 0 && current > max)) state = 'OVER_LIMIT';\nelse if (raw === 'MAX' || (max > 0 && current === max)) state = 'MAX';\n\nconst mIn = { payload: Number(p.in || 0) };\nconst mOut = { payload: Number(p.out || 0) };\nconst mCurrent = { payload: current };\nconst mMax = { payload: max };\n\nlet statusText = '🟢 CÒN CHỖ';\nlet statusColor = '#2e7d32';\nif (state === 'MAX') {\n  statusText = '🟠 ĐẠT GIỚI HẠN';\n  statusColor = '#ef6c00';\n} else if (state === 'OVER_LIMIT') {\n  statusText = '🔴 VƯỢT GIỚI HẠN';\n  statusColor = '#d32f2f';\n}\n\nconst mStatus = { payload: statusText };\nmStatus.ui_update = { color: statusColor };\nconst mChart = { payload: current, topic: 'CURRENT' };\nreturn [mIn, mOut, mCurrent, mMax, mStatus, mChart];",
-    "outputs": 6,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 520,
-    "y": 100,
-    "wires": [
-      [
-        "uiIn"
-      ],
-      [
-        "uiOut"
-      ],
-      [
-        "uiCurrent"
-      ],
-      [
-        "uiMax",
-        "uiMaxSlider"
-      ],
-      [
-        "uiStatus"
-      ],
-      [
-        "uiChart"
-      ]
-    ]
-  },
-  {
-    "id": "debugStatus",
-    "type": "debug",
-    "z": "tab1",
-    "name": "Debug Status",
-    "active": true,
-    "tosidebar": true,
-    "console": false,
-    "tostatus": false,
-    "complete": "payload",
-    "targetType": "msg",
-    "statusVal": "",
-    "statusType": "auto",
-    "x": 530,
-    "y": 160,
-    "wires": []
-  },
-  {
-    "id": "eventIn",
-    "type": "mqtt in",
-    "z": "tab1",
-    "name": "People Event",
-    "topic": "nhom17/people/event",
-    "qos": "0",
-    "datatype": "utf8",
-    "broker": "broker1",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 120,
-    "y": 240,
-    "wires": [
-      [
-        "jsonEvent"
-      ]
-    ]
-  },
-  {
-    "id": "jsonEvent",
-    "type": "json",
-    "z": "tab1",
-    "name": "JSON Event",
-    "property": "payload",
-    "action": "",
-    "pretty": false,
-    "x": 310,
-    "y": 240,
-    "wires": [
-      [
-        "formatEvent",
-        "debugEvent",
-        "cacheResultEvent"
-      ]
-    ]
-  },
-  {
-    "id": "formatEvent",
-    "type": "function",
-    "z": "tab1",
-    "name": "Format Latest Event",
-    "func": "let p = msg.payload || {};\nif (typeof p === 'string') {\n  try { p = JSON.parse(p); } catch (e) { node.warn('Event JSON invalid'); return null; }\n}\nconst e = String(p.event || '-');\nif (e === 'IN') msg.payload = '⬇️ KHÁCH VÀO';\nelse if (e === 'OUT') msg.payload = '⬆️ KHÁCH RA';\nelse if (e === 'RESET') msg.payload = '↺ RESET';\nelse if (e === 'SET_MAX') msg.payload = '⚙️ ĐỔI MAX';\nelse msg.payload = e;\nreturn msg;",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 530,
-    "y": 240,
-    "wires": [
-      [
-        "uiEvent"
-      ]
-    ]
-  },
-  {
-    "id": "debugEvent",
-    "type": "debug",
-    "z": "tab1",
-    "name": "Debug Event",
-    "active": true,
-    "tosidebar": true,
-    "console": false,
-    "tostatus": false,
-    "complete": "payload",
-    "targetType": "msg",
-    "statusVal": "",
-    "statusType": "auto",
-    "x": 520,
-    "y": 300,
-    "wires": []
-  },
-  {
-    "id": "prepareMax",
-    "type": "function",
-    "z": "tab1",
-    "name": "Prepare SET MAX",
-    "func": "let value = Number(msg.payload);\nif (!Number.isFinite(value)) return null;\nvalue = Math.round(value);\nif (value < 1 || value > 999) return null;\nmsg.payload = String(value);\nmsg.topic = 'nhom17/people/cmd/max';\nreturn msg;",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 590,
-    "y": 470,
-    "wires": [
-      [
-        "mqttOut"
-      ]
-    ]
-  },
-  {
-    "id": "mqttOut",
-    "type": "mqtt out",
-    "z": "tab1",
-    "name": "Command to ESP32",
-    "topic": "",
-    "qos": "",
-    "retain": "",
-    "respTopic": "",
-    "contentType": "",
-    "userProps": "",
-    "correl": "",
-    "expiry": "",
-    "broker": "broker1",
-    "x": 820,
-    "y": 430,
-    "wires": []
-  },
-  {
-    "id": "uiIn",
-    "type": "ui-text",
-    "z": "tab1",
-    "group": "groupCounters",
-    "order": 1,
-    "width": "3",
-    "height": "1",
-    "name": "IN",
-    "label": "IN",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": true,
-    "font": "",
-    "fontSize": 28,
-    "color": "#1565c0",
-    "className": "",
-    "x": 800,
-    "y": 60,
-    "wires": []
-  },
-  {
-    "id": "uiOut",
-    "type": "ui-text",
-    "z": "tab1",
-    "group": "groupCounters",
-    "order": 2,
-    "width": "3",
-    "height": "1",
-    "name": "OUT",
-    "label": "OUT",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": true,
-    "font": "",
-    "fontSize": 28,
-    "color": "#6a1b9a",
-    "className": "",
-    "x": 800,
+    "z": "pgw",
+    "name": "Validate/store ESP32 results",
+    "func": "if (!/\\/(status|event)$/.test(msg.topic)) return null; let p; try {p=typeof msg.payload==='object'&&!Buffer.isBuffer(msg.payload)?msg.payload:JSON.parse(msg.payload.toString());}catch(e){return null;} if(!Number.isInteger(p.in)||!Number.isInteger(p.out)||p.in<0||p.out<0||p.current!==p.in-p.out||p.current<0)return null; if(msg.topic.endsWith('/status')){if(!Number.isInteger(p.max)||p.max<1||typeof p.fresh!=='boolean')return null;flow.set('latest',{...p,received:Date.now()});}else{let h=flow.get('history')||[];h.unshift({...p,time:new Date().toISOString()});flow.set('history',h.slice(0,200));} return null;",
+    "outputs": 0,
+    "x": 440,
     "y": 100,
     "wires": []
   },
   {
-    "id": "uiCurrent",
-    "type": "ui-text",
-    "z": "tab1",
-    "group": "groupCounters",
-    "order": 3,
-    "width": "3",
-    "height": "1",
-    "name": "CURRENT",
-    "label": "CURRENT",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": true,
-    "font": "",
-    "fontSize": 28,
-    "color": "#ef6c00",
-    "className": "",
-    "x": 810,
-    "y": 140,
-    "wires": []
-  },
-  {
-    "id": "uiMax",
-    "type": "ui-text",
-    "z": "tab1",
-    "group": "groupCounters",
-    "order": 4,
-    "width": "3",
-    "height": "1",
-    "name": "MAX",
-    "label": "MAX",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": true,
-    "font": "",
-    "fontSize": 28,
-    "color": "#37474f",
-    "className": "",
-    "x": 800,
-    "y": 180,
-    "wires": []
-  },
-  {
-    "id": "uiStatus",
-    "type": "ui-text",
-    "z": "tab1",
-    "group": "groupCounters",
-    "order": 5,
-    "width": "6",
-    "height": "1",
-    "name": "Status",
-    "label": "TRẠNG THÁI",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": true,
-    "font": "",
-    "fontSize": 24,
-    "color": "#2e7d32",
-    "className": "",
-    "x": 810,
-    "y": 220,
-    "wires": []
-  },
-  {
-    "id": "uiEvent",
-    "type": "ui-text",
-    "z": "tab1",
-    "group": "groupCounters",
-    "order": 6,
-    "width": "6",
-    "height": "1",
-    "name": "Latest Event",
-    "label": "SỰ KIỆN GẦN NHẤT",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "className": "",
-    "x": 800,
-    "y": 260,
-    "wires": []
-  },
-  {
-    "id": "uiChart",
-    "type": "ui-chart",
-    "z": "tab1",
-    "group": "groupTrend",
-    "name": "Current Chart",
-    "label": "Số người hiện tại theo thời gian",
-    "order": 1,
-    "chartType": "line",
-    "category": "topic",
-    "categoryType": "msg",
-    "xAxisProperty": "",
-    "xAxisPropertyType": "msg",
-    "xAxisType": "time",
-    "yAxisProperty": "",
-    "ymin": "0",
-    "ymax": "",
-    "action": "append",
-    "pointShape": "circle",
-    "pointRadius": 3,
-    "showLegend": true,
-    "removeOlder": 1,
-    "removeOlderUnit": "3600",
-    "removeOlderPoints": "",
-    "colors": [
-      "#1f77b4",
-      "#aec7e8",
-      "#ff7f0e",
-      "#2ca02c",
-      "#98df8a",
-      "#d62728",
-      "#ff9896",
-      "#9467bd",
-      "#c5b0d5"
-    ],
-    "width": "6",
-    "height": 5,
-    "className": "",
-    "x": 800,
-    "y": 330,
-    "wires": []
-  },
-  {
-    "id": "uiReset",
-    "type": "ui-button",
-    "z": "tab1",
-    "group": "groupControls",
-    "name": "RESET Counter",
-    "label": "RESET BỘ ĐẾM",
-    "order": 1,
-    "width": "3",
-    "height": "1",
-    "emulateClick": false,
-    "tooltip": "Đưa IN/OUT/CURRENT về 0",
-    "color": "",
-    "bgcolor": "",
-    "className": "",
-    "icon": "restart",
-    "iconPosition": "left",
-    "payload": "RESET",
-    "payloadType": "str",
-    "topic": "nhom17/people/cmd/reset",
-    "topicType": "str",
-    "x": 350,
-    "y": 430,
-    "wires": [
-      [
-        "mqttOut"
-      ]
-    ]
-  },
-  {
-    "id": "uiMaxSlider",
-    "type": "ui-slider",
-    "z": "tab1",
-    "group": "groupControls",
-    "name": "Set MAX",
-    "label": "MAX",
-    "tooltip": "Đặt sức chứa tối đa",
-    "order": 2,
-    "width": "6",
-    "height": "1",
-    "passthru": false,
-    "outs": "end",
-    "topic": "topic",
-    "topicType": "msg",
-    "thumbLabel": "always",
-    "showTicks": "always",
-    "min": 1,
-    "max": 20,
-    "step": 1,
-    "className": "",
-    "x": 350,
-    "y": 470,
-    "wires": [
-      [
-        "prepareMax"
-      ]
-    ]
-  },
-  {
-    "id": "uiBase",
-    "type": "ui-base",
-    "name": "Nhom17 Dashboard",
-    "path": "/dashboard",
-    "includeClientData": true,
-    "acceptsClientConfig": [
-      "ui-notification",
-      "ui-control"
-    ],
-    "showPathInSidebar": false
-  },
-  {
-    "id": "uiTheme",
-    "type": "ui-theme",
-    "name": "Nhom17 Theme",
-    "colors": {
-      "surface": "#ffffff",
-      "primary": "#1565c0",
-      "bgPage": "#f3f6f9",
-      "groupBg": "#ffffff",
-      "groupOutline": "#d9e2ec"
-    },
-    "sizes": {
-      "pagePadding": "12px",
-      "groupGap": "12px",
-      "groupBorderRadius": "8px",
-      "widgetGap": "12px"
-    }
-  },
-  {
-    "id": "uiPage",
-    "type": "ui-page",
-    "name": "People Counter",
-    "ui": "uiBase",
-    "path": "/people-counter",
-    "icon": "account-group",
-    "layout": "grid",
-    "theme": "uiTheme",
-    "order": 1,
-    "className": "",
-    "visible": "true",
-    "disabled": "false"
-  },
-  {
-    "id": "groupCounters",
-    "type": "ui-group",
-    "name": "Tổng quan",
-    "page": "uiPage",
-    "width": "6",
-    "height": "1",
-    "order": 1,
-    "showTitle": true,
-    "className": "",
-    "visible": "true",
-    "disabled": "false"
-  },
-  {
-    "id": "groupTrend",
-    "type": "ui-group",
-    "name": "Biểu đồ",
-    "page": "uiPage",
-    "width": "6",
-    "height": "1",
-    "order": 2,
-    "showTitle": true,
-    "className": "",
-    "visible": "true",
-    "disabled": "false"
-  },
-  {
-    "id": "groupControls",
-    "type": "ui-group",
-    "name": "Điều khiển",
-    "page": "uiPage",
-    "width": "6",
-    "height": "1",
-    "order": 3,
-    "showTitle": true,
-    "className": "",
-    "visible": "true",
-    "disabled": "false"
-  },
-  {
-    "id": "cacheResultStatus",
-    "type": "function",
-    "z": "tab1",
-    "name": "Cache Result Status",
-    "func": "let p = msg.payload || {};\nif (typeof p === 'string') {\n  try { p = JSON.parse(p); } catch (e) { node.warn('Status JSON invalid'); return null; }\n}\nconst now = new Date().toISOString();\nconst current = Number(p.current || 0);\nconst max = Number(p.max || 0);\nconst raw = String(p.status || '').toUpperCase();\n\nlet status = 'AVAILABLE';\nif (raw === 'OVER_LIMIT' || (max > 0 && current > max)) status = 'OVER_LIMIT';\nelse if (raw === 'MAX' || (max > 0 && current === max)) status = 'MAX';\n\nconst snapshot = {\n  in: Number(p.in || 0),\n  out: Number(p.out || 0),\n  current,\n  max,\n  status,\n  updatedAt: now\n};\nglobal.set('result_status', snapshot);\n\nlet history = global.get('result_history') || [];\nhistory.push({ time: now, current, max, status });\nif (history.length > 180) history = history.slice(-180);\nglobal.set('result_history', history);\nreturn null;",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 520,
-    "y": 200,
-    "wires": [
-      []
-    ]
-  },
-  {
-    "id": "cacheResultEvent",
-    "type": "function",
-    "z": "tab1",
-    "name": "Cache Result Event",
-    "func": "let p = msg.payload || {};\nif (typeof p === 'string') {\n  try { p = JSON.parse(p); } catch (e) { node.warn('Event JSON invalid'); return null; }\n}\nconst now = new Date().toISOString();\nconst event = {\n  event: String(p.event || '-'),\n  in: Number(p.in || 0),\n  out: Number(p.out || 0),\n  current: Number(p.current || 0),\n  time: now\n};\nglobal.set('result_event', event);\n\nlet events = global.get('result_events') || [];\nevents.push(event);\nif (events.length > 30) events = events.slice(-30);\nglobal.set('result_events', events);\nreturn null;",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 520,
-    "y": 340,
-    "wires": [
-      []
-    ]
-  },
-  {
-    "id": "resultApiIn",
+    "id": "pgapi",
     "type": "http in",
-    "z": "tab1",
-    "name": "Result App API",
-    "url": "/api/people/result",
+    "z": "pgw",
+    "name": "State API",
+    "url": "/api/state",
     "method": "get",
-    "upload": false,
-    "swaggerDoc": "",
-    "x": 130,
-    "y": 600,
+    "x": 140,
+    "y": 180,
     "wires": [
       [
-        "buildResultApi"
+        "pgstate"
       ]
     ]
   },
   {
-    "id": "buildResultApi",
+    "id": "pgstate",
     "type": "function",
-    "z": "tab1",
-    "name": "Build Result API",
-    "func": "const s = global.get('result_status') || {\n  in: 0, out: 0, current: 0, max: 3, status: 'WAITING', updatedAt: null\n};\nconst latestEvent = global.get('result_event') || null;\nconst history = global.get('result_history') || [];\nconst events = global.get('result_events') || [];\n\nlet ageMs = null;\nlet online = false;\nif (s.updatedAt) {\n  ageMs = Date.now() - Date.parse(s.updatedAt);\n  online = Number.isFinite(ageMs) && ageMs < 15000;\n}\n\nconst current = Number(s.current || 0);\nconst max = Number(s.max || 0);\nlet displayStatus = 'CHỜ DỮ LIỆU';\nlet statusLevel = 'waiting';\nif (s.status === 'OVER_LIMIT' || (max > 0 && current > max)) {\n  displayStatus = 'VƯỢT GIỚI HẠN';\n  statusLevel = 'danger';\n} else if (s.status === 'MAX' || (max > 0 && current === max)) {\n  displayStatus = 'ĐẠT GIỚI HẠN';\n  statusLevel = 'warning';\n} else if (s.status === 'AVAILABLE') {\n  displayStatus = 'CÒN CHỖ';\n  statusLevel = 'ok';\n}\n\nmsg.statusCode = 200;\nmsg.headers = {\n  'Content-Type': 'application/json; charset=utf-8',\n  'Access-Control-Allow-Origin': '*',\n  'Cache-Control': 'no-store'\n};\nmsg.payload = {\n  project: 'Đề tài 52 - Nhóm 17',\n  source: 'Wokwi → ESP32 → MQTT → Mosquitto → Node-RED → Result App',\n  online,\n  ageMs,\n  in: Number(s.in || 0),\n  out: Number(s.out || 0),\n  current,\n  max,\n  remaining: Math.max(max - current, 0),\n  status: s.status || 'WAITING',\n  displayStatus,\n  statusLevel,\n  updatedAt: s.updatedAt || null,\n  latestEvent,\n  history,\n  events\n};\nreturn msg;",
+    "z": "pgw",
+    "name": "Latest + history",
+    "func": "const s=flow.get('latest');msg.payload={online:!!s&&Date.now()-s.received<2500,status:s||null,history:flow.get('history')||[]};msg.headers={'Cache-Control':'no-store'};return msg;",
     "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 360,
-    "y": 600,
+    "x": 380,
+    "y": 180,
     "wires": [
       [
-        "resultApiOut"
+        "pgresponse"
       ]
     ]
   },
   {
-    "id": "resultApiOut",
+    "id": "pgresponse",
     "type": "http response",
-    "z": "tab1",
-    "name": "Result API Response",
-    "statusCode": "",
-    "headers": {},
-    "x": 610,
-    "y": 600,
+    "z": "pgw",
+    "name": "HTTP",
+    "x": 660,
+    "y": 200,
     "wires": []
+  },
+  {
+    "id": "pgcmd",
+    "type": "http in",
+    "z": "pgw",
+    "name": "Command",
+    "url": "/api/command",
+    "method": "post",
+    "x": 140,
+    "y": 260,
+    "wires": [
+      [
+        "pgvalidate"
+      ]
+    ]
+  },
+  {
+    "id": "pgvalidate",
+    "type": "function",
+    "z": "pgw",
+    "name": "Allowlisted command",
+    "func": "let p=msg.payload||{},value; if(p.action==='reset')value='RESET';else if(p.action==='max'&&Number.isInteger(p.value)&&p.value>=1&&p.value<=999)value=String(p.value);else if(p.action==='mode'&&['WEBOTS','MANUAL'].includes(p.value))value=p.value;else{msg.statusCode=400;msg.payload={error:'Invalid command'};return [null,msg];} const latest=flow.get('latest');if(!latest||Date.now()-latest.received>=2500){msg.statusCode=503;msg.payload={error:'ESP32 offline'};return [null,msg];}let out={topic:'nhom17/webots/cmd/'+p.action,payload:value,qos:0,retain:false};msg.statusCode=202;msg.payload={sent:true,confirmed:false};return [out,msg];",
+    "outputs": 2,
+    "x": 390,
+    "y": 260,
+    "wires": [
+      [
+        "pgmqttout"
+      ],
+      [
+        "pgresponse"
+      ]
+    ]
+  },
+  {
+    "id": "pgmqttout",
+    "type": "mqtt out",
+    "z": "pgw",
+    "name": "Commands only",
+    "topic": "",
+    "qos": "0",
+    "retain": "false",
+    "broker": "pgbroker",
+    "x": 660,
+    "y": 280,
+    "wires": []
+  },
+  {
+    "id": "pgpage",
+    "type": "http in",
+    "z": "pgw",
+    "name": "Dashboard",
+    "url": "/people-gate",
+    "method": "get",
+    "x": 140,
+    "y": 350,
+    "wires": [
+      [
+        "pghtml"
+      ]
+    ]
+  },
+  {
+    "id": "pghtml",
+    "type": "template",
+    "z": "pgw",
+    "name": "Dashboard HTML",
+    "field": "payload",
+    "fieldType": "msg",
+    "format": "html",
+    "syntax": "plain",
+    "template": "<!doctype html><html lang=\"vi\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>People Gate | Webots</title><style>body{font:16px system-ui;background:#101827;color:#e7edf7;margin:0;padding:32px;max-width:1100px;margin:auto}h1{font-size:32px;margin-bottom:5px}small{color:#9eafc8}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:25px 0}.card,section{background:#1b2940;border:1px solid #30435e;border-radius:12px;padding:18px}.card b{display:block;font-size:40px;color:#6ad5dc}section{margin:14px 0}button,input,select{font:inherit;padding:10px;border:1px solid #51627c;border-radius:6px;background:#223653;color:white;margin:5px}button{cursor:pointer}button:disabled{opacity:.4}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-bottom:1px solid #34445b}.over{color:#ff8181}.ok{color:#78e0b5}#alert{font-size:20px;font-weight:700}</style><h1>PEOPLE GATE / WEBOTS</h1><small>NHÓM 17 · ĐỀ TÀI 52 · Dữ liệu ESP32 qua MQTT</small><p id=\"connection\">Đang kết nối...</p><div class=\"grid\"><div class=\"card\">VÀO<b id=\"in\">—</b></div><div class=\"card\">RA<b id=\"out\">—</b></div><div class=\"card\">HIỆN TẠI<b id=\"current\">—</b></div><div class=\"card\">GIỚI HẠN<b id=\"max\">—</b></div></div><section><div id=\"alert\">—</div><p id=\"sensors\">—</p><p id=\"source\">—</p></section><section><h2>Điều khiển ESP32</h2><select id=\"mode\"><option value=\"WEBOTS\">Webots 3D</option><option value=\"MANUAL\">HC-SR04 thủ công</option></select><button onclick=\"command('mode',mode.value)\">Chuyển nguồn</button><input id=\"limit\" type=\"number\" min=\"1\" max=\"999\" value=\"3\"><button onclick=\"command('max',Number(limit.value))\">Đặt giới hạn</button><button onclick=\"if(confirm('Đặt lại bộ đếm?'))command('reset')\">Reset</button><p id=\"notice\"></p><small>Webots: phím 1 vào, 2 ra, 3 bốn lượt vào, 4 bốn vào hai ra, 5 quay đầu, X dừng.</small></section><section><h2>Lịch sử sự kiện</h2><table><thead><tr><th>Thời gian</th><th>Sự kiện</th><th>Vào</th><th>Ra</th><th>Hiện tại</th></tr></thead><tbody id=\"history\"></tbody></table></section><script>const el=id=>document.getElementById(id);async function refresh(){try{let r=await fetch('/api/state',{cache:'no-store'});let d=await r.json(),s=d.status;el('connection').textContent=d.online?'ESP32 ONLINE':'ESP32 OFFLINE / dữ liệu cũ';document.querySelectorAll('button').forEach(b=>b.disabled=!d.online);if(s){for(let k of ['in','out','current','max'])el(k).textContent=s[k];el('alert').textContent=!d.online?'MẤT KẾT NỐI':!s.fresh?'CHỜ DỮ LIỆU CẢM BIẾN':s.status==='OVER_LIMIT'?'VƯỢT GIỚI HẠN':s.status==='MAX'?'ĐẠT GIỚI HẠN':'CÒN CHỖ';el('alert').className=s.status==='OVER_LIMIT'&&d.online?'over':'ok';el('sensors').textContent='A: '+s.a+' cm | B: '+s.b+' cm | FSM: '+s.fsm;el('source').textContent='Nguồn: '+s.source+' | '+(s.fresh?'Dữ liệu mới':'Không có mẫu mới');}let t=el('history');t.replaceChildren();for(let e of d.history){let tr=t.insertRow();for(let v of [new Date(e.time).toLocaleTimeString('vi-VN'),e.event,e.in,e.out,e.current])tr.insertCell().textContent=v;}}catch(e){el('connection').textContent='Mất kết nối Node-RED';document.querySelectorAll('button').forEach(b=>b.disabled=true);}finally{setTimeout(refresh,600);}}async function command(action,value){try{let r=await fetch('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,value})});el('notice').textContent=r.ok?'Đã gửi lệnh MQTT; theo dõi trạng thái ESP32 để xác nhận.':'Không gửi được lệnh.';}catch(e){el('notice').textContent='Lỗi kết nối';}}refresh();</script></html>",
+    "output": "str",
+    "x": 390,
+    "y": 350,
+    "wires": [
+      [
+        "pgresponse"
+      ]
+    ]
   }
 ]

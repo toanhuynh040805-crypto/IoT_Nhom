@@ -1,254 +1,43 @@
-# IoT People Counter — Đề tài 52, Nhóm 17
-
-Hệ thống đếm khách vào/ra và giới hạn số người, triển khai theo kiến trúc IoT mở rộng 5 tầng. Tầng cuối là **Result App** chỉ hiển thị kết quả thật do Wokwi/ESP32 tạo ra, không dùng app để giả lập quá trình.
-
-## Kiến trúc
-
-```text
-HC-SR04 A + HC-SR04 B
-        ↓
-ESP32 State Machine
-├── LCD 16x2 I2C
-├── LED xanh
-├── LED đỏ
-└── Buzzer
-        ↓ Wi-Fi + MQTT
-Mosquitto Broker
-        ↓
-Node-RED Middleware / Result API
-        ↓
-Result App (read-only)
-
-Node-RED Dashboard 2.0 vẫn giữ lại để kiểm tra kỹ thuật và gửi RESET/SET MAX.
-```
-
-## Logic bắt buộc
-
-- `A → B` = khách vào → `IN +1`
-- `B → A` = khách ra → `OUT +1`
-- `CURRENT = IN - OUT`
-- `CURRENT >= MAX` → LED đỏ + buzzer + LCD báo `FULL`
-- Nếu chỉ một cảm biến được kích hoạt và hết thời gian chờ → hủy lượt, không đếm.
-
-## Cấu trúc repository
-
-```text
-iot-people-counter/
-├── platformio.ini
-├── wokwi.toml
-├── diagram.json
-├── src/
-│   └── main.cpp
-├── firmware/
-│   ├── sketch.ino
-│   ├── diagram.json
-│   └── libraries.txt
-├── node-red/
-│   ├── flow.json
-│   └── README.md
-├── result-app/
-│   ├── index.html
-│   ├── styles.css
-│   ├── app.js
-│   ├── start.bat
-│   └── README.md
-├── docs/
-│   └── architecture.md
-├── bonus-camera/
-│   └── README.md
-├── .gitignore
-└── README.md
-```
-
-`src/main.cpp` là code chính khi chạy bằng PlatformIO + Wokwi for VS Code.
-
-## Pin ESP32
-
-| Thành phần | GPIO |
-|---|---:|
-| HC-SR04 A TRIG | 5 |
-| HC-SR04 A ECHO | 18 |
-| HC-SR04 B TRIG | 19 |
-| HC-SR04 B ECHO | 23 |
-| LCD SDA | 21 |
-| LCD SCL | 22 |
-| LED xanh | 25 |
-| LED đỏ | 26 |
-| Buzzer | 27 |
-
-LCD I2C dùng địa chỉ `0x27`.
-
-## MQTT topics
-
-### Uplink
-
-`nhom17/people/status`
-
-```json
-{
-  "in": 5,
-  "out": 2,
-  "current": 3,
-  "max": 3,
-  "status": "FULL"
-}
-```
-
-`nhom17/people/event`
-
-```json
-{
-  "event": "IN",
-  "in": 5,
-  "out": 2,
-  "current": 3
-}
-```
-
-### Downlink
-
-Reset bộ đếm:
-
-```text
-Topic: nhom17/people/cmd/reset
-Payload: RESET
-```
-
-Đổi sức chứa tối đa:
-
-```text
-Topic: nhom17/people/cmd/max
-Payload: 5
-```
-
-## Chạy mô phỏng Wokwi + PlatformIO
-
-Kéo code mới:
-
-```powershell
-git pull origin main
-```
-
-Build bằng `PlatformIO: Build`. Khi thành công sẽ có:
-
-```text
-.pio/build/esp32dev/firmware.bin
-.pio/build/esp32dev/firmware.elf
-```
-
-Sau đó chạy:
-
-```text
-F1 → Wokwi: Start Simulator
-```
-
-Firmware dùng:
-
-```text
-Wi-Fi: Wokwi-GUEST
-MQTT: host.wokwi.internal:1883
-```
-
-`host.wokwi.internal` được dùng để ESP32 mô phỏng truy cập dịch vụ trên máy tính khi Wokwi IoT Gateway hỗ trợ kết nối local.
-
-## Mosquitto
-
-Kiểm tra mọi topic của nhóm:
-
-```powershell
-& "C:\Program Files\mosquitto\mosquitto_sub.exe" -h 127.0.0.1 -p 1883 -t "nhom17/#" -v
-```
-
-## Node-RED Dashboard 2.0
-
-Cài package:
-
-```text
-@flowfuse/node-red-dashboard
-```
-
-Import:
-
-```text
-node-red/flow.json
-```
-
-Broker Node-RED:
-
-```text
-127.0.0.1:1883
-```
-
-Dashboard:
-
-```text
-http://127.0.0.1:1880/dashboard/people-counter
-```
-
-Dashboard có IN, OUT, CURRENT, MAX, trạng thái, sự kiện gần nhất, biểu đồ CURRENT, RESET và chỉnh MAX.
-
-## Result App — tầng thể hiện kết quả cuối
-
-Result App không có nút mô phỏng Sensor A/B, không tạo IN/OUT và không thay đổi CURRENT.
-
-Luồng dữ liệu:
-
-```text
-Wokwi → ESP32 → MQTT → Mosquitto → Node-RED → Result App
-```
-
-Node-RED cung cấp API:
-
-```text
-http://127.0.0.1:1880/api/people/result
-```
-
-App hiển thị:
-
-- IN / OUT / CURRENT / MAX
-- trạng thái còn chỗ / đạt giới hạn / vượt giới hạn
-- số chỗ còn lại
-- sự kiện gần nhất
-- lịch sử sự kiện
-- biểu đồ CURRENT
-- thời điểm cập nhật và trạng thái dữ liệu
-
-ESP32 publish heartbeat trạng thái mỗi 5 giây để app biết dữ liệu vẫn đang live. Heartbeat chỉ gửi lại kết quả hiện tại, không làm thay đổi bộ đếm.
-
-Chạy nhanh app trên Windows:
-
-```text
-result-app\start.bat
-```
-
-hoặc:
-
-```powershell
-py -m http.server 5500 -d result-app
-```
-
-Mở:
-
-```text
-http://127.0.0.1:5500
-```
-
-Chi tiết xem `result-app/README.md`.
-
-## Kịch bản demo nghiệm thu
-
-1. Ban đầu `IN=0`, `OUT=0`, `CURRENT=0`.
-2. A trước B → `IN +1`.
-3. B trước A → `OUT +1` nếu `CURRENT > 0`.
-4. Chỉ A → timeout → không đếm.
-5. Chỉ B → timeout → không đếm.
-6. Lặp A→B đến khi `CURRENT = MAX`.
-7. LED đỏ + buzzer + LCD báo `FULL`.
-8. Cho một người đi ra B→A → `CURRENT` giảm → LED xanh trở lại.
-9. Node-RED nhận và hiển thị dữ liệu MQTT.
-10. Result App tự cập nhật kết quả do ESP32/Wokwi tạo ra.
-11. Có thể dùng Node-RED Dashboard gửi `RESET` hoặc thay đổi `MAX` về ESP32 để kiểm tra chiều downlink.
-
-## Bonus
-
-Thư mục `bonus-camera/` dành cho Camera + YOLO tracking nhiều người. Đây chỉ là hướng mở rộng, không thay thế yêu cầu bắt buộc 2 cảm biến IR/Ultrasonic.
+# People Gate – Webots 3D | Nhóm 17
+Đề tài 52, nhóm 17. Giữ nguyên diagram.json (9 linh kiện / 20 dây), GPIO, LCD, LED, buzzer, MAX mặc định 3 và cảnh báo khi CURRENT > MAX. Phiên bản Webots duy nhất trên main. Toàn bộ phiên bản cũ (bao gồm People Gate V3) được lưu trên nhánh archive/people-gate-v3 để khôi phục khi cần. MQTT prefix nhom17/webots/; Node-RED 12880, userDir riêng. Broker Mosquitto local 1883 dùng chung, không dừng broker cũ.
+
+## Kiến trúc 4 tầng
+1. Perception: Webots mô phỏng một cửa, hai DistanceSensor cách 40cm, nhân vật di chuyển theo X; Wokwi ESP32 xử lý FSM và điều khiển mạch ban đầu.
+2. Network: Python controller chuyển giá trị khoảng cách Webots qua MQTT, Wokwi kết nối Wi-Fi Wokwi-GUEST và host.wokwi.internal:1883.
+3. Middleware: Node-RED nhận status/event ESP32, lưu lịch sử và truyền lệnh.
+4. Application: dashboard HTTP riêng với IN/OUT/CURRENT/MAX, khoảng cách, FSM, nguồn, offline và lệnh điều khiển.
+
+Webots dùng mô hình cảm biến khoảng cách generic và lookup table cm, không mô phỏng chi tiết sóng siêu âm. Dữ liệu đi vào hàm xử lý mẫu của firmware qua MQTT, KHÔNG thay đổi slider HC-SR04 hoặc mô phỏng xung ECHO. Chế độ MANUAL đọc GPIO thật trong Wokwi; hai chế độ tách nguồn. Không sử dụng dữ liệu giả để tăng bộ đếm. Chỉ ESP32 đếm. Chưa kiểm chứng khả năng phân biệt người sát nhau hoặc hai người song song; một luồng.
+
+## Windows / cách chạy
+Yêu cầu Webots R2025a hoặc bản tương thích, Python 3 tương thích Webots, Node.js, Mosquitto, VS Code + PlatformIO + Wokwi (local gateway).
+1. Mosquitto: dùng broker 127.0.0.1:1883 đang chạy; nếu chưa, mở PowerShell khác và chạy & "C:\Program Files\mosquitto\mosquitto.exe" -v . Không khởi động lại V3.
+2. Trong thư mục gốc iot-people-counter, chạy: py -m pip install -r requirements.txt . Webots Preferences > Python command phải dùng đúng Python đã cài paho-mqtt (kiểm tra py -c "import sys; print(sys.executable)").
+3. Trong PowerShell riêng chạy: powershell -ExecutionPolicy Bypass -File .\start-node-red.ps1 . Mở http://127.0.0.1:12880/people-gate .
+4. Mở thư mục gốc iot-people-counter bằng VS Code; PlatformIO: Build; F1 > Wokwi: Start Simulator. Đợi ESP32 ONLINE. Nếu gateway không kết nối local, kiểm tra license/gateway và broker. Không dùng broker public.
+5. Mở webots/worlds/people_gate.wbt trong Webots. Chạy Real-time (không Fast), click 3D view; mặc định ESP32 ở WEBOTS. Chờ hai vùng trống rồi demo.
+6. Phím 1: 1 lượt vào; 2: 1 lượt ra; 3: 4 lượt vào; 4: 4 vào 2 ra; 5: quay đầu trước B; X: hủy chuyển động, đổi session MQTT để ESP32 hủy lượt đang dở (không rollback lượt đã đếm). Lượt chạy nối tiếp; không nhận phím scenario mới khi đang chạy. Tốc độ cố định 0.35m/s để tránh bỏ mẫu. Nếu mô phỏng pause >1.2 giây, ESP32 hủy lượt đang dở.
+7. Dashboard: chọn MANUAL để đọc trực tiếp hai HC-SR04 Wokwi; dùng RESET khi hai vùng trống trước mỗi kịch bản. Chuyển nguồn không reset tổng, nhưng phải chờ hai vùng trống. Lệnh gửi không đồng nghĩa xác nhận; xem status/event ESP32.
+8. Dừng Webots, Wokwi và Ctrl+C terminal Node-RED riêng. Không dừng broker đang dùng chung. Dữ liệu lịch sử tối đa 200 bản ghi, lưu context theo chu kỳ Node-RED; mất điện có thể mất phần chưa flush.
+
+## MQTT
+- distance: "session sequence a_cm b_cm" (QoS0, không retained, 10Hz)
+- status: JSON trạng thái ESP32 400ms
+- event: JSON IN/OUT/RESET/SET_MAX/MODE
+- cmd/reset: RESET; cmd/max: 1..999; cmd/mode: WEBOTS/MANUAL
+Tất cả dưới nhom17/webots/. Firmware kiểm tra mẫu, sequence, timeout mất kết nối, không tự fallback sang cảm biến khác.
+
+## Kiểm thử nghiệm thu
+Từ thư mục gốc: g++ -std=c++11 tests/gate_test.cpp -o gate_test && ./gate_test (GCC).
+- Reset, MAX3; phím 1 -> 1/0/1; phím 2 -> 1/1/0.
+- Reset, phím 3 -> 4/0/4; LED đỏ và buzzer bật; phím 2 -> 4/1/3, tắt cảnh báo.
+- Reset, phím 4 -> 4/2/2. Phím 5 không đếm; chờ FSM CLEAR sau timeout trước lượt tiếp theo. Hai cảm biến không thể xác định mọi trường hợp quay đầu/người sát nhau nếu tạo cùng chuỗi tín hiệu.
+- Pause/mất MQTT giữa lượt -> hủy lượt dở, phải đợi clear. Hai vùng bật đồng thời -> bỏ lượt. OUT khi CURRENT=0 -> không âm.
+- Thử mode MANUAL với slider A rồi B rồi clear, ngược lại. Không chạy Fast mode.
+- Phiên bản V3 lưu trên nhánh archive/people-gate-v3, không nằm trên main. Bản Webots không publish vào nhom17/people/#.
+- Kiểm tra thực tế Webots/Wokwi trên Windows là bắt buộc; chưa nghiệm thu tích hợp. Không phải hệ thống an toàn đếm người đã chứng nhận.
+
+Tài liệu: https://cyberbotics.com/doc/reference/distancesensor ; https://docs.wokwi.com/guides/esp32-wifi
+
+## Chuyển từ bản cũ
+Tắt các mô phỏng và dịch vụ Node-RED cũ; giữ lại broker MQTT nếu đang chạy. Kiểm tra git status trước khi git pull --ff-only origin main. Không dùng git clean -fdx hoặc reset --hard; các thư mục runtime/venv cũ có thể còn trên máy và không nên xóa nếu chứa dữ liệu cần giữ. World mới ở webots/worlds/people_gate.wbt ngay tại gốc repo. Bản chính hiện có dashboard cơ bản và lịch sử sự kiện; biểu đồ, CSV và nhãn thứ tự khách từ V3 chưa được tích hợp vào Webots.

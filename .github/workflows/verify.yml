@@ -1,0 +1,10 @@
+name: Verify People Gate
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: g++ -std=c++11 -Wall -Wextra tests/gate_test.cpp -o /tmp/gate_test && /tmp/gate_test
+      - run: python3 -m py_compile webots/controllers/gate_bridge/gate_bridge.py
+      - run: python3 -m json.tool node-red/flow.json > /dev/null && python3 -m json.tool diagram.json > /dev/null

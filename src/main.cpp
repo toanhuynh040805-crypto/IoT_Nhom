@@ -3,372 +3,77 @@
 #include <PubSubClient.h>
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
-
-// =====================================================
-// DE TAI 52 - NHOM 17
-// DEM KHACH VAO/RA & GIOI HAN SO NGUOI
-// 2x HC-SR04 + ESP32 + LCD + LED + Buzzer + MQTT
-// =====================================================
-
-#define TRIG_A 5
-#define ECHO_A 18
-#define TRIG_B 19
-#define ECHO_B 23
-#define LED_GREEN 25
-#define LED_RED 26
-#define BUZZER 27
-#define SDA_PIN 21
-#define SCL_PIN 22
-
-LiquidCrystal_I2C lcd(0x27, 16, 2);
-
-const float DISTANCE_LIMIT_CM = 50.0;
-// Cho 30 giay de thao tac slider Wokwi khi demo
-const unsigned long PASS_TIMEOUT_MS = 30000;
-
-int totalIn = 0;
-int totalOut = 0;
-int currentPeople = 0;
-int maxPeople = 3;
-
-enum State { IDLE, A_FIRST, B_FIRST };
-State state = IDLE;
-unsigned long stateStartTime = 0;
-bool previousA = false;
-bool previousB = false;
-
-const char* WIFI_SSID = "Wokwi-GUEST";
-const char* WIFI_PASSWORD = "";
-const char* MQTT_HOST = "host.wokwi.internal";
-const int MQTT_PORT = 1883;
-
-const char* TOPIC_STATUS = "nhom17/people/status";
-const char* TOPIC_EVENT = "nhom17/people/event";
-const char* TOPIC_CMD_RESET = "nhom17/people/cmd/reset";
-const char* TOPIC_CMD_MAX = "nhom17/people/cmd/max";
-
-WiFiClient wifiClient;
-PubSubClient mqtt(wifiClient);
-unsigned long lastMqttReconnectAttempt = 0;
-unsigned long lastSensorLog = 0;
-unsigned long lastStatusPublish = 0;
-const unsigned long STATUS_PUBLISH_INTERVAL_MS = 5000;
-
-float readDistance(int trigPin, int echoPin) {
-  digitalWrite(trigPin, LOW);
-  delayMicroseconds(2);
-  digitalWrite(trigPin, HIGH);
-  delayMicroseconds(10);
-  digitalWrite(trigPin, LOW);
-
-  long duration = pulseIn(echoPin, HIGH, 30000);
-  if (duration == 0) return 999.0;
-  return duration * 0.034 / 2.0;
+#include <math.h>
+#include "gate.h"
+#define ROOT "nhom17/webots/"
+LiquidCrystal_I2C lcd(0x27,16,2);
+WiFiClient net;
+PubSubClient mqtt(net);
+Gate gate;
+bool useWebots=true, fresh=false;
+float a=100,b=100;
+uint32_t lastFrame=0,lastTick=0,lastPub=0,lastConnect=0,lastWifi=0,seq=0;
+unsigned long session=0;
+String boot;
+const int TRIG_A=5,ECHO_A=18,TRIG_B=19,ECHO_B=23,GREEN=25,RED=26,BUZZER=27;
+void line(int row,String s){while(s.length()<16)s+=" ";lcd.setCursor(0,row);lcd.print(s.substring(0,16));}
+float distance(int t,int e){digitalWrite(t,LOW);delayMicroseconds(2);digitalWrite(t,HIGH);delayMicroseconds(10);digitalWrite(t,LOW);unsigned long us=pulseIn(e,HIGH,30000);return us?us*0.017f:999;}
+void outputs(){
+  bool over=gate.current()>gate.maximum;
+  digitalWrite(GREEN,!over);digitalWrite(RED,over);
+  static bool sounding=false;
+  if(over!=sounding){if(over)tone(BUZZER,1000);else noTone(BUZZER);sounding=over;}
+  line(0,"IN:"+String(gate.in)+" OUT:"+String(gate.out));
+  line(1,"CUR:"+String(gate.current())+"/"+String(gate.maximum)+(over?" OVER":gate.current()==gate.maximum?" MAX":useWebots&&!fresh?" WAIT":" OK"));
 }
-
-void printPaddedLine(uint8_t row, const String& text) {
-  lcd.setCursor(0, row);
-  String line = text;
-  if (line.length() > 16) line = line.substring(0, 16);
-  while (line.length() < 16) line += ' ';
-  lcd.print(line);
+void report(const char* event=nullptr){
+ if(!mqtt.connected())return;
+ char buf[384];
+ snprintf(buf,sizeof(buf),"{\"in\":%d,\"out\":%d,\"current\":%d,\"max\":%d,\"a\":%.1f,\"b\":%.1f,\"source\":\"%s\",\"fresh\":%s,\"fsm\":\"%s\",\"status\":\"%s\",\"boot_id\":\"%s\"}",gate.in,gate.out,gate.current(),gate.maximum,a,b,useWebots?"WEBOTS":"HC_SR04",fresh?"true":"false",gate.name(),gate.current()>gate.maximum?"OVER_LIMIT":gate.current()==gate.maximum?"MAX":"AVAILABLE",boot.c_str());
+ mqtt.publish(ROOT "status",buf,false);
+ if(event){char ev[128];snprintf(ev,sizeof(ev),"{\"event\":\"%s\",\"in\":%d,\"out\":%d,\"current\":%d,\"boot_id\":\"%s\"}",event,gate.in,gate.out,gate.current(),boot.c_str());mqtt.publish(ROOT "event",ev,false);}
 }
-
-void showIdleScreen() {
-  printPaddedLine(0, "IN:" + String(totalIn) + " OUT:" + String(totalOut));
-
-  String line2 = "CUR:" + String(currentPeople) + "/" + String(maxPeople);
-  if (currentPeople > maxPeople) line2 += " OVER";
-  else if (currentPeople == maxPeople) line2 += " MAX";
-  else line2 += " OK";
-  printPaddedLine(1, line2);
+void sample(float x,float y){
+ a=x;b=y;int change=gate.step(a<50,b<50,millis(),useWebots?4000:30000);
+ if(change){outputs();report(change>0?"IN":"OUT");}
 }
-
-void showWaitForB() {
-  printPaddedLine(0, "SENSOR A: ON");
-  printPaddedLine(1, "CHO SENSOR B");
+void callback(char* topic,byte* payload,unsigned len){
+ if(len>120)return;char s[121];memcpy(s,payload,len);s[len]=0;
+ if(!strcmp(topic,ROOT "distance")){
+   if(!useWebots)return;
+   unsigned long id,n;float x,y;char extra;
+   if(sscanf(s,"%lu %lu %f %f %c",&id,&n,&x,&y,&extra)!=4||!id||!n||!isfinite(x)||!isfinite(y)||x<0||x>999||y<0||y>999)return;
+   if(id!=session){session=id;seq=0;gate.armAgain();}
+   if(n<=seq)return;
+   if(!fresh||millis()-lastFrame>1200)gate.armAgain();
+   seq=n;lastFrame=millis();fresh=true;sample(x,y);return;
+ }
+ if(!strcmp(topic,ROOT "cmd/reset")&&!strcmp(s,"RESET")){gate.reset();outputs();report("RESET");}
+ else if(!strcmp(topic,ROOT "cmd/max")){
+   char* end;long n=strtol(s,&end,10);
+   if(*s&&!*end&&n>=1&&n<=999){gate.maximum=n;outputs();report("SET_MAX");}
+ }else if(!strcmp(topic,ROOT "cmd/mode")&&(!strcmp(s,"WEBOTS")||!strcmp(s,"MANUAL"))){
+   useWebots=!strcmp(s,"WEBOTS");fresh=false;gate.armAgain();session=0;seq=0;a=b=100;outputs();report("MODE");
+ }
 }
-
-void showWaitForA() {
-  printPaddedLine(0, "SENSOR B: ON");
-  printPaddedLine(1, "CHO SENSOR A");
+void setup(){
+ Serial.begin(115200);boot=String(esp_random(),HEX);
+ pinMode(TRIG_A,OUTPUT);pinMode(ECHO_A,INPUT);pinMode(TRIG_B,OUTPUT);pinMode(ECHO_B,INPUT);
+ pinMode(GREEN,OUTPUT);pinMode(RED,OUTPUT);pinMode(BUZZER,OUTPUT);
+ Wire.begin(21,22);lcd.init();lcd.backlight();outputs();
+ WiFi.mode(WIFI_STA);WiFi.begin("Wokwi-GUEST","",6);
+ mqtt.setServer("host.wokwi.internal",1883);mqtt.setCallback(callback);mqtt.setBufferSize(512);mqtt.setSocketTimeout(1);
 }
-
-void updateOutputs() {
-  currentPeople = totalIn - totalOut;
-  if (currentPeople < 0) currentPeople = 0;
-
-  // Chi canh bao khi SO NGUOI VUOT QUA gioi han.
-  // Vi du maxPeople = 3: 0..3 van LED xanh, tu 4 tro len LED do + buzzer.
-  bool overLimit = currentPeople > maxPeople;
-
-  digitalWrite(LED_GREEN, overLimit ? LOW : HIGH);
-  digitalWrite(LED_RED, overLimit ? HIGH : LOW);
-
-  if (overLimit) tone(BUZZER, 1000);
-  else noTone(BUZZER);
-
-  showIdleScreen();
-}
-
-void publishStatus() {
-  if (!mqtt.connected()) return;
-
-  String status;
-  if (currentPeople > maxPeople) status = "OVER_LIMIT";
-  else if (currentPeople == maxPeople) status = "MAX";
-  else status = "AVAILABLE";
-
-  String payload = "{\"in\":" + String(totalIn) +
-                   ",\"out\":" + String(totalOut) +
-                   ",\"current\":" + String(currentPeople) +
-                   ",\"max\":" + String(maxPeople) +
-                   ",\"status\":\"" + status + "\"}";
-
-  mqtt.publish(TOPIC_STATUS, payload.c_str(), true);
-}
-
-void publishEvent(const char* eventName) {
-  if (!mqtt.connected()) return;
-
-  String payload = "{\"event\":\"" + String(eventName) +
-                   "\",\"in\":" + String(totalIn) +
-                   ",\"out\":" + String(totalOut) +
-                   ",\"current\":" + String(currentPeople) + "}";
-
-  mqtt.publish(TOPIC_EVENT, payload.c_str());
-}
-
-void mqttCallback(char* topic, byte* payload, unsigned int length) {
-  String message;
-  for (unsigned int i = 0; i < length; i++) {
-    message += (char)payload[i];
-  }
-
-  Serial.print("[MQTT] ");
-  Serial.print(topic);
-  Serial.print(" -> ");
-  Serial.println(message);
-
-  if (String(topic) == TOPIC_CMD_RESET &&
-      (message == "RESET" || message == "reset" || message == "1")) {
-    totalIn = 0;
-    totalOut = 0;
-    currentPeople = 0;
-    state = IDLE;
-
-    updateOutputs();
-    publishStatus();
-    publishEvent("RESET");
-    Serial.println("DA RESET BO DEM");
-  }
-
-  if (String(topic) == TOPIC_CMD_MAX) {
-    int newMax = message.toInt();
-    if (newMax > 0 && newMax <= 999) {
-      maxPeople = newMax;
-      updateOutputs();
-      publishStatus();
-      publishEvent("SET_MAX");
-      Serial.print("MAX MOI = ");
-      Serial.println(maxPeople);
-    }
-  }
-}
-
-void connectWiFi() {
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD, 6);
-
-  Serial.print("Dang ket noi WiFi");
-  unsigned long start = millis();
-
-  while (WiFi.status() != WL_CONNECTED && millis() - start < 10000) {
-    delay(250);
-    Serial.print('.');
-  }
-
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.println(" OK");
-    Serial.print("IP: ");
-    Serial.println(WiFi.localIP());
-  } else {
-    Serial.println(" TIMEOUT - VAN CHAY CAM BIEN");
-  }
-}
-
-bool connectMqtt() {
-  if (WiFi.status() != WL_CONNECTED) return false;
-
-  String clientId = "nhom17-esp32-" + String((uint32_t)ESP.getEfuseMac(), HEX);
-
-  Serial.print("Dang ket noi MQTT... ");
-  if (!mqtt.connect(clientId.c_str())) {
-    Serial.print("FAILED rc=");
-    Serial.println(mqtt.state());
-    return false;
-  }
-
-  mqtt.subscribe(TOPIC_CMD_RESET);
-  mqtt.subscribe(TOPIC_CMD_MAX);
-  publishStatus();
-
-  Serial.println("OK");
-  return true;
-}
-
-void confirmIn() {
-  totalIn++;
-  state = IDLE;
-  updateOutputs();
-  publishEvent("IN");
-  publishStatus();
-  Serial.println(">>> KHACH VAO: A -> B");
-}
-
-void confirmOut() {
-  currentPeople = totalIn - totalOut;
-
-  if (currentPeople > 0) {
-    totalOut++;
-    Serial.println("<<< KHACH RA: B -> A");
-    publishEvent("OUT");
-  } else {
-    Serial.println("KHONG THE OUT VI CURRENT = 0");
-  }
-
-  state = IDLE;
-  updateOutputs();
-  publishStatus();
-}
-
-void setup() {
-  Serial.begin(115200);
-  delay(100);
-  Serial.println();
-  Serial.println("=== DE TAI 52 - NHOM 17 ===");
-
-  pinMode(TRIG_A, OUTPUT);
-  pinMode(ECHO_A, INPUT);
-  pinMode(TRIG_B, OUTPUT);
-  pinMode(ECHO_B, INPUT);
-  pinMode(LED_GREEN, OUTPUT);
-  pinMode(LED_RED, OUTPUT);
-  pinMode(BUZZER, OUTPUT);
-  noTone(BUZZER);
-
-  Wire.begin(SDA_PIN, SCL_PIN);
-  lcd.init();
-  lcd.backlight();
-  lcd.clear();
-  printPaddedLine(0, "DE TAI 52");
-  printPaddedLine(1, "NHOM 17");
-  delay(800);
-
-  updateOutputs();
-  connectWiFi();
-
-  mqtt.setServer(MQTT_HOST, MQTT_PORT);
-  mqtt.setCallback(mqttCallback);
-  mqtt.setSocketTimeout(1);
-  connectMqtt();
-
-  Serial.println("HE THONG SAN SANG");
-  Serial.println("< 50cm = PHAT HIEN, >= 50cm = KHONG PHAT HIEN");
-}
-
-void loop() {
-  // 1) Doc hai cam bien
-  float distanceA = readDistance(TRIG_A, ECHO_A);
-  delay(60);
-  float distanceB = readDistance(TRIG_B, ECHO_B);
-
-  bool detectedA = distanceA < DISTANCE_LIMIT_CM;
-  bool detectedB = distanceB < DISTANCE_LIMIT_CM;
-
-  bool eventA = detectedA && !previousA;
-  bool eventB = detectedB && !previousB;
-
-  previousA = detectedA;
-  previousB = detectedB;
-
-  // Log de test slider Wokwi
-  if (millis() - lastSensorLog >= 500) {
-    lastSensorLog = millis();
-    Serial.print("[SENSOR] A=");
-    Serial.print(distanceA, 1);
-    Serial.print("cm ");
-    Serial.print(detectedA ? "ON" : "OFF");
-    Serial.print(" | B=");
-    Serial.print(distanceB, 1);
-    Serial.print("cm ");
-    Serial.print(detectedB ? "ON" : "OFF");
-    Serial.print(" | STATE=");
-    if (state == IDLE) Serial.println("IDLE");
-    else if (state == A_FIRST) Serial.println("A_FIRST");
-    else Serial.println("B_FIRST");
-  }
-
-  // 2) State machine: A->B = IN, B->A = OUT
-  switch (state) {
-    case IDLE:
-      if (eventA && !eventB) {
-        state = A_FIRST;
-        stateStartTime = millis();
-        showWaitForB();
-        Serial.println("A PHAT HIEN TRUOC -> CHO B");
-      } else if (eventB && !eventA) {
-        state = B_FIRST;
-        stateStartTime = millis();
-        showWaitForA();
-        Serial.println("B PHAT HIEN TRUOC -> CHO A");
-      } else if (eventA && eventB) {
-        Serial.println("A VA B CUNG PHAT HIEN -> HUY LUOT");
-        printPaddedLine(0, "A+B CUNG LUC");
-        printPaddedLine(1, "HUY LUOT");
-        delay(400);
-        updateOutputs();
-      }
-      break;
-
-    case A_FIRST:
-      if (detectedB) {
-        confirmIn();
-      } else if (millis() - stateStartTime > PASS_TIMEOUT_MS) {
-        Serial.println("TIMEOUT A -> HUY LUOT");
-        state = IDLE;
-        updateOutputs();
-      }
-      break;
-
-    case B_FIRST:
-      if (detectedA) {
-        confirmOut();
-      } else if (millis() - stateStartTime > PASS_TIMEOUT_MS) {
-        Serial.println("TIMEOUT B -> HUY LUOT");
-        state = IDLE;
-        updateOutputs();
-      }
-      break;
-  }
-
-  // 3) MQTT xu ly sau cung, khong lam anh huong viec dem
-  if (mqtt.connected()) {
-    mqtt.loop();
-
-    // Heartbeat: gui lai ket qua hien tai moi 5 giay.
-    // Chi publish ket qua, KHONG thay doi IN/OUT/CURRENT.
-    if (millis() - lastStatusPublish >= STATUS_PUBLISH_INTERVAL_MS) {
-      lastStatusPublish = millis();
-      publishStatus();
-    }
-  } else if (WiFi.status() == WL_CONNECTED) {
-    unsigned long now = millis();
-    if (now - lastMqttReconnectAttempt > 10000) {
-      lastMqttReconnectAttempt = now;
-      connectMqtt();
-    }
-  }
-
-  delay(80);
+void loop(){
+ uint32_t now=millis();
+ if(WiFi.status()!=WL_CONNECTED){if(now-lastWifi>10000){lastWifi=now;WiFi.reconnect();}}
+ else if(!mqtt.connected()&&(lastConnect==0||now-lastConnect>3000)){
+   lastConnect=now;String id="pg-webots-"+boot;
+   if(mqtt.connect(id.c_str())){mqtt.subscribe(ROOT "distance");mqtt.subscribe(ROOT "cmd/+");gate.armAgain();fresh=false;report();}
+ }
+ if(mqtt.connected())mqtt.loop();
+ if(useWebots){if(fresh&&(!mqtt.connected()||millis()-lastFrame>1200)){fresh=false;gate.armAgain();a=b=100;}}
+ else if(now-lastTick>=100){lastTick=now;float x=distance(TRIG_A,ECHO_A);delay(40);float y=distance(TRIG_B,ECHO_B);fresh=true;sample(x,y);}
+ if(now-lastPub>=400){lastPub=now;outputs();report();Serial.printf("[%s] A=%.1f B=%.1f IN=%d OUT=%d CUR=%d %s\n",useWebots?"WEBOTS":"HC_SR04",a,b,gate.in,gate.out,gate.current(),gate.name());}
+ delay(5);
 }
